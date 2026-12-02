@@ -146,9 +146,19 @@ export function filterIntentCandidates(
 
 const cache = new Map<string, { expires: number; value: IntentSearchResult }>()
 const CACHE_TTL = 10 * 60 * 1000
+let cacheSweptAt = 0
+
+function sweepExpiredCache(now: number): void {
+  if (now - cacheSweptAt < 60_000) return
+  cacheSweptAt = now
+  for (const [entryKey, entry] of cache) {
+    if (entry.expires <= now) cache.delete(entryKey)
+  }
+}
 
 export function clearIntentCache(): void {
   cache.clear()
+  cacheSweptAt = 0
 }
 
 /**
@@ -164,8 +174,10 @@ export async function searchByIntent(
   const normalized = query.trim().slice(0, 300)
   const limit = Math.max(1, Math.min(10, options.limit ?? 6))
   const key = `${normalized}|${limit}`
+  const now = Date.now()
+  sweepExpiredCache(now)
   const cached = cache.get(key)
-  if (cached && cached.expires > Date.now()) return { ...cached.value, cached: true }
+  if (cached && cached.expires > now) return { ...cached.value, cached: true }
 
   let intent: SearchIntent
   try {
@@ -186,7 +198,11 @@ export async function searchByIntent(
   const collected = new Map<string, EnrichedRepoRecord>()
   await Promise.all(
     intent.keywords.map(async (keyword) => {
-      const repos = await searchEnrichedRepos(pool, { query: keyword, language: intent.language ?? undefined, limit: 15 })
+      const repos = await searchEnrichedRepos(pool, {
+        query: keyword,
+        language: intent.language ?? undefined,
+        limit: 15,
+      })
       for (const repo of repos) collected.set(repo.fullName.toLowerCase(), repo)
     }),
   )
@@ -196,7 +212,8 @@ export async function searchByIntent(
     try {
       const semantic = await searchEnrichedReposByEmbedding(pool, embedding, 30)
       for (const repo of semantic) {
-        if (!collected.has(repo.fullName.toLowerCase())) collected.set(repo.fullName.toLowerCase(), repo)
+        if (!collected.has(repo.fullName.toLowerCase()))
+          collected.set(repo.fullName.toLowerCase(), repo)
       }
     } catch (error) {
       console.error('[intent-search] 向量检索失败：', error)
@@ -205,7 +222,10 @@ export async function searchByIntent(
 
   let candidates = filterIntentCandidates([...collected.values()], intent)
   candidates = candidates
-    .sort((left, right) => (right.qualityScore ?? 0) - (left.qualityScore ?? 0) || right.stars - left.stars)
+    .sort(
+      (left, right) =>
+        (right.qualityScore ?? 0) - (left.qualityScore ?? 0) || right.stars - left.stars,
+    )
     .slice(0, 12)
 
   if (candidates.length === 0) {
@@ -252,7 +272,12 @@ export async function searchByIntent(
       { temperature: 0.2, maxTokens: 2500, jsonMode: true },
     )
     const reranked = parseRerankResult(raw, candidates, limit)
-    const result: IntentSearchResult = { intent, answer: reranked.answer, results: reranked.results, cached: false }
+    const result: IntentSearchResult = {
+      intent,
+      answer: reranked.answer,
+      results: reranked.results,
+      cached: false,
+    }
     cache.set(key, { expires: Date.now() + CACHE_TTL, value: result })
     return result
   } catch (error) {

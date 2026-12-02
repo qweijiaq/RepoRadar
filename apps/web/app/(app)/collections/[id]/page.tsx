@@ -13,6 +13,7 @@ import {
   resolveBaseUrl,
 } from '@repo-radar/core'
 import { CopyButton } from '@/components/ui/CopyButton'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import {
   deleteCollectionAction,
   removeCollectionItemAction,
@@ -39,9 +40,9 @@ export default async function CollectionDetailPage({ params, searchParams }: Col
   const session = await auth()
   const currentUser = sessionUser(session)
   const collection = collectionId
-    ? (currentUser
+    ? ((currentUser
         ? await findCollectionAccess(pool, Number(currentUser.id), collectionId)
-        : null) ?? (await findCollection(pool, collectionId))
+        : null) ?? (await findCollection(pool, collectionId)))
     : await findPublicCollectionBySlug(pool, id)
   if (!collection) notFound()
 
@@ -56,7 +57,7 @@ export default async function CollectionDetailPage({ params, searchParams }: Col
 
   const viewCount =
     !canEdit && collection.isPublic && collection.publicSlug
-      ? (await recordPublicCollectionView(pool, collection.publicSlug)) ?? collection.viewCount
+      ? ((await recordPublicCollectionView(pool, collection.publicSlug)) ?? collection.viewCount)
       : collection.viewCount
   const items = await listCollectionItems(pool, collection.id)
   const publicUrl =
@@ -75,7 +76,9 @@ export default async function CollectionDetailPage({ params, searchParams }: Col
     if ([...handled.done].some((key) => key.startsWith('watch:') && key.endsWith(`:${repoKey}`))) {
       return 'adopted'
     }
-    if ([...handled.dismissed].some((key) => key.startsWith('watch:') && key.endsWith(`:${repoKey}`))) {
+    if (
+      [...handled.dismissed].some((key) => key.startsWith('watch:') && key.endsWith(`:${repoKey}`))
+    ) {
       return 'rejected'
     }
     return null
@@ -125,12 +128,15 @@ export default async function CollectionDetailPage({ params, searchParams }: Col
               </button>
             </form>
             {canDelete ? (
-              <form action={deleteCollectionAction}>
-                <input type="hidden" name="collectionId" value={collection.id} />
-                <button className="btn small danger" type="submit">
-                  删除
-                </button>
-              </form>
+              <ConfirmDialog
+                action={deleteCollectionAction}
+                fields={{ collectionId: String(collection.id) }}
+                triggerLabel="删除"
+                triggerClassName="btn small danger"
+                title="删除收藏集"
+                description="收藏集和其中的条目会被永久删除，已加入的项目不会受影响。"
+                confirmLabel="确认删除"
+              />
             ) : null}
           </div>
         ) : null}
@@ -170,51 +176,50 @@ export default async function CollectionDetailPage({ params, searchParams }: Col
           </Link>
         </div>
       ) : (
-        <details
-          className="collapsible-section"
-          open={rows.length <= 10 || Boolean(query)}
-        >
+        <details className="collapsible-section" open={rows.length <= 10 || Boolean(query)}>
           <summary className="collapsible-summary">
             <span>集合项目</span>
             <span className="muted small">{rows.length} 个</span>
           </summary>
-        <ul className="collection-items" id="items">
-          {rows.map(({ item, repo }) => {
-            return (
-              <li key={item.repoFullName} className="collection-item">
-                <div>
-                  <div className="collection-item-head">
-                    {repo ? (
-                      <Link className="repo-name" href={`/r/${repo.owner}/${repo.name}`}>
-                        {repo.fullName}
-                      </Link>
-                    ) : (
-                      <span className="repo-name">{item.repoFullName}</span>
-                    )}
-                    {itemStatus(item.repoFullName) === 'adopted' ? (
-                      <span className="chip verified">已接入</span>
-                    ) : null}
-                    {itemStatus(item.repoFullName) === 'rejected' ? (
-                      <span className="chip subtle">不感兴趣</span>
-                    ) : null}
+          <ul className="collection-items" id="items">
+            {rows.map(({ item, repo }) => {
+              return (
+                <li key={item.repoFullName} className="collection-item">
+                  <div>
+                    <div className="collection-item-head">
+                      {repo ? (
+                        <Link className="repo-name" href={`/r/${repo.owner}/${repo.name}`}>
+                          {repo.fullName}
+                        </Link>
+                      ) : (
+                        <span className="repo-name">{item.repoFullName}</span>
+                      )}
+                      {itemStatus(item.repoFullName) === 'adopted' ? (
+                        <span className="chip verified">已接入</span>
+                      ) : null}
+                      {itemStatus(item.repoFullName) === 'rejected' ? (
+                        <span className="chip subtle">不感兴趣</span>
+                      ) : null}
+                    </div>
+                    <p className="muted small">
+                      {repo?.summary ?? repo?.description ?? '暂无摘要'}
+                    </p>
+                    {item.note ? <p className="repo-reason">备注：{item.note}</p> : null}
                   </div>
-                  <p className="muted small">{repo?.summary ?? repo?.description ?? '暂无摘要'}</p>
-                  {item.note ? <p className="repo-reason">备注：{item.note}</p> : null}
-                </div>
-                {canEdit ? (
-                  <form action={removeCollectionItemAction}>
-                    <input type="hidden" name="collectionId" value={collection.id} />
-                    <input type="hidden" name="repo" value={item.repoFullName} />
-                    <input type="hidden" name="returnTo" value={`/collections/${id}#items`} />
-                    <button className="btn quiet small" type="submit">
-                      移除
-                    </button>
-                  </form>
-                ) : null}
-              </li>
-            )
-          })}
-        </ul>
+                  {canEdit ? (
+                    <form action={removeCollectionItemAction}>
+                      <input type="hidden" name="collectionId" value={collection.id} />
+                      <input type="hidden" name="repo" value={item.repoFullName} />
+                      <input type="hidden" name="returnTo" value={`/collections/${id}#items`} />
+                      <button className="btn quiet small" type="submit">
+                        移除
+                      </button>
+                    </form>
+                  ) : null}
+                </li>
+              )
+            })}
+          </ul>
         </details>
       )}
     </div>

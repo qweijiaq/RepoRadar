@@ -11,6 +11,7 @@ import { ThemeToggle } from '@/components/ThemeToggle'
 import { UnreadBadge } from '@/components/UnreadBadge'
 import { isDemoLogin } from '@/lib/readonly'
 import { sessionUser } from '@/lib/session'
+import { ReadonlyNotice } from '@/components/ReadonlyNotice'
 import { signOutAction } from '@/app/actions'
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -19,23 +20,36 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <>
+      <a className="skip-link" href="#main">
+        跳到主要内容
+      </a>
       <header className="site-header">
         <SiteBrand />
 
         <nav className="site-nav">
           {currentUser ? (
             <>
-              <NavLink href="/feed">雷达</NavLink>
-              <NavLink href="/discover">发现</NavLink>
-              <NavLink href="/trends">趋势</NavLink>
-              <NavLink href="/workbench">工作台</NavLink>
-              <NavLink href="/library">建议库</NavLink>
-              <NavLink href="/repos">仓库</NavLink>
+              <NavLink href="/feed">今日</NavLink>
+              <NavLink href="/workbench/integrations">项目</NavLink>
+              <NavLink href="/library">报告</NavLink>
+              <NavLink href="/more">更多</NavLink>
               <NavLink href="/settings">设置</NavLink>
               <div className="nav-utilities">
                 <CommandPalette compact />
-                <Link className="icon-button inbox-button" href="/inbox" aria-label="动态" title="动态">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6">
+                <Link
+                  className="icon-button inbox-button"
+                  href="/inbox"
+                  aria-label="动态"
+                  title="动态"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="16"
+                    height="16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                  >
                     <path d="M6 9a6 6 0 1 1 12 0v4.2l1.6 2.4a1 1 0 0 1-.8 1.6H5.2a1 1 0 0 1-.8-1.6L6 13.2Z" />
                     <path d="M10 20h4" />
                   </svg>
@@ -43,8 +57,20 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                     <UnreadBadge userId={Number(currentUser.id)} />
                   </Suspense>
                 </Link>
-                <Link className="icon-button" href="/workbench/copilot" aria-label="问雷达" title="问雷达">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6">
+                <Link
+                  className="icon-button"
+                  href="/workbench/copilot"
+                  aria-label="问雷达"
+                  title="问雷达"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="16"
+                    height="16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                  >
                     <path d="M12 3.5 13.6 9l5.4 1.6-5.4 1.6L12 17.7l-1.6-5.5L5 10.6 10.4 9Z" />
                     <path d="M18.5 16.5 19.2 19l2.3.8-2.3.8-.7 2.4-.7-2.4-2.3-.8 2.3-.8Z" />
                   </svg>
@@ -72,11 +98,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       ) : null}
 
-      <main className="site-main">{children}</main>
+      <Suspense fallback={null}>
+        <ReadonlyNotice />
+      </Suspense>
 
-      {process.env.NODE_ENV !== 'production' ? (
-        <Script src="/dev-sw-cleanup.js" />
-      ) : null}
+      <main className="site-main" id="main" tabIndex={-1}>
+        {children}
+      </main>
+
+      {process.env.NODE_ENV !== 'production' ? <Script src="/dev-sw-cleanup.js" /> : null}
     </>
   )
 }

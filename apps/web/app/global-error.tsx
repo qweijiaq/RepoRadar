@@ -1,7 +1,13 @@
 'use client'
 
 import { useEffect } from 'react'
-import './globals.css'
+import './styles/tokens.css'
+import './styles/shell.css'
+import './styles/components.css'
+import './styles/settings.css'
+import './styles/features.css'
+import './styles/overrides.css'
+import './styles/site.css'
 
 export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {

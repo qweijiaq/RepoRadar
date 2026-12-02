@@ -1,7 +1,13 @@
 import type { Metadata } from 'next'
 import Script from 'next/script'
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister'
-import './globals.css'
+import './styles/tokens.css'
+import './styles/shell.css'
+import './styles/components.css'
+import './styles/settings.css'
+import './styles/features.css'
+import './styles/overrides.css'
+import './styles/site.css'
 
 function metadataBase(): URL | undefined {
   const raw = process.env.RADAR_BASE_URL?.trim()
@@ -41,7 +47,7 @@ export const metadata: Metadata = {
  */
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="zh-CN" suppressHydrationWarning>
+    <html lang="zh-CN" suppressHydrationWarning data-scroll-behavior="smooth">
       <head>
         <Script src="/theme.js" strategy="beforeInteractive" />
       </head>

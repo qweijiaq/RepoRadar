@@ -1,7 +1,16 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { getPool, loadConfig, loadStoredLlmConfig, searchByIntent } from '@repo-radar/core'
+import {
+  assertAiQuota,
+  getPool,
+  isQuotaError,
+  loadConfig,
+  loadStoredLlmConfig,
+  searchByIntent,
+} from '@repo-radar/core'
 import { auth } from '@/auth'
+import { trackAiUsage } from '@/lib/ai-usage'
+import { rateLimit } from '@/lib/rate-limit'
 import { sessionUser } from '@/lib/session'
 
 export const dynamic = 'force-dynamic'
@@ -33,10 +42,22 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
     if (!llm) {
       error = '还没有配置 AI 模型，请先到设置页配置后再搜索。'
     } else {
-      try {
-        result = await searchByIntent(pool, llm, query, { limit: 6 })
-      } catch (cause) {
-        error = cause instanceof Error ? cause.message.slice(0, 200) : '搜索失败，请稍后重试'
+      const limit = rateLimit(`discover:${currentUser.id}`, 30, 10 * 60 * 1000)
+      if (!limit.allowed) {
+        error = `搜索过于频繁，请 ${Math.ceil(limit.retryAfter / 60)} 分钟后再试。`
+      } else {
+        try {
+          await assertAiQuota(pool, Number(currentUser.id))
+          result = await trackAiUsage(pool, Number(currentUser.id), 'discover', () =>
+            searchByIntent(pool, llm, query, { limit: 6 }),
+          )
+        } catch (cause) {
+          if (isQuotaError(cause)) {
+            error = cause.message
+          } else {
+            error = cause instanceof Error ? cause.message.slice(0, 200) : '搜索失败，请稍后重试'
+          }
+        }
       }
     }
   }
@@ -48,7 +69,8 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
           <p className="eyebrow">发现</p>
           <h1>用一句话找到你想要的仓库</h1>
           <p className="feed-meta">
-            AI 会理解你的需求，拆成关键词、语言和必须能力，再做关键词 + 语义混合召回，最后解释每个结果为什么匹配。
+            AI 会理解你的需求，拆成关键词、语言和必须能力，再做关键词 +
+            语义混合召回，最后解释每个结果为什么匹配。
           </p>
         </div>
       </section>
@@ -113,7 +135,9 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
 
           {result.results.length === 0 ? (
             <section className="panel">
-              <p className="muted">没有找到足够匹配的仓库。试试放宽语言或热度限制，或换一种说法。</p>
+              <p className="muted">
+                没有找到足够匹配的仓库。试试放宽语言或热度限制，或换一种说法。
+              </p>
             </section>
           ) : (
             <div className="discover-results">
@@ -128,7 +152,10 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
                   <p className="muted small">
                     {hit.repo.language ?? 'Unknown'} · ★ {hit.repo.stars.toLocaleString('en-US')}
                     {hit.repo.topics.length > 0
-                      ? ` · ${hit.repo.topics.slice(0, 4).map((topic) => `#${topic}`).join(' ')}`
+                      ? ` · ${hit.repo.topics
+                          .slice(0, 4)
+                          .map((topic) => `#${topic}`)
+                          .join(' ')}`
                       : ''}
                   </p>
                   <p>{hit.why}</p>

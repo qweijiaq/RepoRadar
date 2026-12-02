@@ -839,24 +839,26 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
                         ? '工具链机会'
                         : radarMode === 'explore'
                           ? '值得顺藤摸瓜的线索'
-                          : '今天能推进的事'}
+                          : '今天先处理这几件'}
                   </h2>
                   <p className="muted small">
                     {radarMode === 'explore'
                       ? '不一定直接相关，但可能打开新的方向。'
-                      : '来自维护周报、接入建议和你的关注代理，不是按标签挑仓库。'}
+                      : '从维护周报、接入建议和关注代理里挑出最值得动手的，最多先看 3 件。'}
                   </p>
                 </div>
                 <div className="radar-section-actions">
-                  <span className="radar-count">{opportunities.length} 条</span>
+                  <span className="radar-count">
+                    {Math.min(opportunities.length, 3)} / {opportunities.length} 条
+                  </span>
                   <Link className="btn quiet small" href="/library">
-                    建议库
+                    查看全部
                   </Link>
                 </div>
               </div>
               {opportunities.length > 0 ? (
                 <div className="opportunity-grid">
-                  {opportunities.map((opportunity) => (
+                  {opportunities.slice(0, 3).map((opportunity) => (
                     <article className="opportunity-card" key={opportunity.key}>
                       <div className="opportunity-head">
                         <span className={`chip ${opportunity.kind === 'dependency' ? 'release' : 'used'}`}>

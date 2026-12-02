@@ -17,7 +17,7 @@ test('library search filters and can be cleared', async ({ page }) => {
 test('settings has section navigation and GitHub status', async ({ page }) => {
   await loginAsDemo(page)
   await page.goto('/settings')
-  await expect(page.getByRole('navigation', { name: '设置导航' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: '设置分区' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'GitHub 授权' }).first()).toBeVisible()
   await expect(page.getByRole('heading', { name: 'GitHub 授权' })).toBeVisible()
   await expect(page.getByText('仓库权限：')).toBeVisible()
@@ -28,7 +28,6 @@ test('offline fallback page is available', async ({ request }) => {
   expect(response.status()).toBe(200)
   expect(await response.text()).toContain('暂时离线')
 })
-
 
 test('recommendation library aggregates history by repository', async ({ page }) => {
   await loginAsDemo(page)
@@ -49,7 +48,6 @@ test('recommendation library aggregates history by repository', async ({ page })
   await expect(page.getByRole('link', { name: /历史报告/ }).first()).toBeVisible()
 })
 
-
 test('task and inbox filters render', async ({ page }) => {
   await loginAsDemo(page)
   await page.goto('/tasks?status=failed')
@@ -60,14 +58,13 @@ test('task and inbox filters render', async ({ page }) => {
   await expect(page.getByRole('link', { name: /GitHub/ }).first()).toBeVisible()
 })
 
-
 test('navigation is consolidated and legacy routes redirect', async ({ page }) => {
   await loginAsDemo(page)
   const nav = page.locator('.site-nav')
-  await expect(nav.getByRole('link', { name: '雷达', exact: true })).toBeVisible()
-  await expect(nav.getByRole('link', { name: '工作台', exact: true })).toBeVisible()
-  await expect(nav.getByRole('link', { name: '建议库', exact: true })).toBeVisible()
-  await expect(nav.getByRole('link', { name: '仓库', exact: true })).toBeVisible()
+  await expect(nav.getByRole('link', { name: '今日', exact: true })).toBeVisible()
+  await expect(nav.getByRole('link', { name: '项目', exact: true })).toBeVisible()
+  await expect(nav.getByRole('link', { name: '报告', exact: true })).toBeVisible()
+  await expect(nav.getByRole('link', { name: '更多', exact: true })).toBeVisible()
   await expect(nav.getByRole('link', { name: '设置', exact: true })).toBeVisible()
   await expect(nav.getByRole('link', { name: '周报', exact: true })).toHaveCount(0)
 
@@ -80,7 +77,6 @@ test('navigation is consolidated and legacy routes redirect', async ({ page }) =
   await expect(page).toHaveURL(/\/feed\?tab=collections/)
   await expect(page.getByRole('link', { name: '收藏' }).first()).toHaveClass(/active/)
 })
-
 
 test('similar comparison and project-centric integration views render', async ({ page }) => {
   await loginAsDemo(page)

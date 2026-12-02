@@ -65,18 +65,27 @@ async function fetchStarredRepos(token: string): Promise<StarredItem[]> {
   return items
 }
 
-async function fetchOwnedRepos(login: string, token: string): Promise<RepoInput[]> {
-  const response = await fetch(
-    `https://api.github.com/users/${login}/repos?sort=pushed&direction=desc&per_page=100&type=owner`,
-    { headers: githubHeaders(token), cache: 'no-store' },
-  )
-  if (!response.ok) return []
-  const data: unknown = await response.json()
-  if (!Array.isArray(data)) return []
+async function fetchOwnedRepos(token: string): Promise<RepoInput[]> {
+  // 注意：/users/:login/repos 只返回公开仓库，私有仓库即使 token 有 repo 权限也不会出现。
+  // 用 /user/repos?type=owner 读取当前登录用户自己的仓库，才能把私有维护项目带进来。
   const repos: RepoInput[] = []
-  for (const item of data) {
-    const payload = parseGitHubRepoPayload(item)
-    if (payload && !payload.fork && !payload.archived) repos.push(mapGitHubRepo(payload))
+  for (let page = 1; page <= 3; page++) {
+    const response = await fetch(
+      `https://api.github.com/user/repos?sort=pushed&direction=desc&per_page=100&type=owner&page=${page}`,
+      { headers: githubHeaders(token), cache: 'no-store' },
+    )
+    if (!response.ok) {
+      console.warn(`[sync] 读取用户仓库失败：GitHub API ${response.status}`)
+      break
+    }
+    const data: unknown = await response.json()
+    if (!Array.isArray(data) || data.length === 0) break
+
+    for (const item of data) {
+      const payload = parseGitHubRepoPayload(item)
+      if (payload && !payload.fork && !payload.archived) repos.push(mapGitHubRepo(payload))
+    }
+    if (data.length < 100) break
   }
   return repos
 }
@@ -144,7 +153,7 @@ export async function syncUserTaste(userId: number, login: string, token: string
   const now = Date.now()
 
   const starred = await fetchStarredRepos(token)
-  const owned = await fetchOwnedRepos(login, token).catch(() => [])
+  const owned = await fetchOwnedRepos(token).catch(() => [])
   const eventRepos = await fetchEventRepos(login, token).catch(() => [])
 
   const repoByFullName = new Map<string, RepoInput>()

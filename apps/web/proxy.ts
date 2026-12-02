@@ -4,10 +4,21 @@ function createNonce(): string {
   return btoa(crypto.randomUUID())
 }
 
+function feedbackDeskOrigin(): string | null {
+  const raw = process.env.FEEDBACK_DESK_URL?.trim() || 'http://127.0.0.1:8787'
+  try {
+    const url = new URL(raw)
+    return `${url.protocol}//${url.host}`
+  } catch {
+    return null
+  }
+}
+
 function contentSecurityPolicy(nonce: string, secure: boolean): string {
   const development = process.env.NODE_ENV !== 'production'
   const scriptSrc = `'self' 'nonce-${nonce}'${development ? " 'unsafe-eval'" : ''}`
-  const connectSrc = `'self'${development ? ' ws: wss:' : ''}`
+  const deskOrigin = feedbackDeskOrigin()
+  const connectSrc = `'self'${development ? ' ws: wss:' : ''}${deskOrigin ? ` ${deskOrigin}` : ''}`
   return [
     "default-src 'self'",
     `script-src ${scriptSrc}`,

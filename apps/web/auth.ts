@@ -12,10 +12,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
   const github = await resolveGithubCredentials()
   const devMode = process.env.AUTH_DEV_MODE === '1' && process.env.NODE_ENV !== 'production'
   const demoMode = process.env.RADAR_DEMO_MODE === '1'
+  // 推广/演示实例：不开放真实 GitHub 登录，避免访客在官网实例里创建账号或保存个人数据。
+  const promoMode = process.env.RADAR_PROMO_MODE === '1'
 
   const providers: Provider[] = []
 
-  if (github) {
+  if (github && !promoMode) {
     providers.push(
       GitHub({
         clientId: github.clientId,
@@ -71,10 +73,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth(async () => {
     providers,
     callbacks: {
       async signIn({ account, profile }) {
+        // 推广实例不开放真实 GitHub 登录：官网只做介绍和只读演示，
+        // 建议和排期由独立的 Feedback Desk 处理。
+        if (promoMode && account?.provider === 'github') return false
         if (account?.provider !== 'github') return true
         const allowed = new Set(
           [...(process.env.ALLOWED_LOGINS ?? '').split(/[,\s]+/), ...(process.env.ADMIN_LOGINS ?? '').split(/[,\s]+/)]
-            .map((login) => login.trim().replace(/^@/, '').toLowerCase())
+            .map((value) => value.trim().replace(/^@/, '').toLowerCase())
             .filter(Boolean),
         )
         if (allowed.size === 0) return true

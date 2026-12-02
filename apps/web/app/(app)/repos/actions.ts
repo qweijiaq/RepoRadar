@@ -27,6 +27,7 @@ import {
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { auth } from '@/auth'
+import { trackAiUsage } from '@/lib/ai-usage'
 import { guardAiQuota } from '@/lib/quota-guard'
 import { assertWritable } from '@/lib/readonly'
 import { resolveRepoAccess, sessionUser } from '@/lib/session'
@@ -48,10 +49,14 @@ function selectedRepos(formData: FormData): string[] {
   return [...seen]
 }
 
-function finish(message: string, results: Array<{ item: string; value?: unknown; error?: string }>): RepoActionResult {
+function finish(
+  message: string,
+  results: Array<{ item: string; value?: unknown; error?: string }>,
+): RepoActionResult {
   const failed = results.filter((result) => result.error)
   const ok = results.length - failed.length
-  if (failed.length === 0) return { status: 'success', message: `${message} ${ok} 个仓库`, details: [] }
+  if (failed.length === 0)
+    return { status: 'success', message: `${message} ${ok} 个仓库`, details: [] }
 
   return {
     status: ok > 0 ? 'partial' : 'error',
@@ -100,7 +105,9 @@ export async function createReposAction(
   }
   if (valid.length === 0) return failure('没有合法的仓库名', details)
 
-  const description = String(formData.get('description') ?? '').trim().slice(0, 350)
+  const description = String(formData.get('description') ?? '')
+    .trim()
+    .slice(0, 350)
   const isPrivate = String(formData.get('visibility') ?? 'public') === 'private'
   const autoInit = formData.get('autoInit') === '1'
   const gitignoreTemplate = String(formData.get('gitignoreTemplate') ?? '')
@@ -173,8 +180,15 @@ export async function updateReposAction(
   const clearDescription = formData.get('clearDescription') === '1'
 
   if (single && !name) return failure('仓库名不能为空')
-  if (single && !/^[A-Za-z0-9._-]+$/.test(name)) return failure('仓库名只能包含字母、数字、点、下划线和连字符')
-  if (!single && !description.trim() && !clearDescription && visibility === 'keep' && archive === 'keep') {
+  if (single && !/^[A-Za-z0-9._-]+$/.test(name))
+    return failure('仓库名只能包含字母、数字、点、下划线和连字符')
+  if (
+    !single &&
+    !description.trim() &&
+    !clearDescription &&
+    visibility === 'keep' &&
+    archive === 'keep'
+  ) {
     return failure('没有选择任何修改项')
   }
 
@@ -289,21 +303,23 @@ export async function generateDiscoverabilityAction(formData: FormData): Promise
   let reportId = 0
   try {
     const readme = await fetchReadme(repo, token)
-    const report = await generateDiscoverabilityReport(
-      {
-        repo,
-        description: fetched.description ?? '',
-        topics: fetched.topics,
-        readme,
-        language: fetched.language,
-        stars: fetched.stars,
-        forks: fetched.forks,
-        openIssues: fetched.openIssues,
-        homepage: fetched.homepage,
-        license: fetched.license,
-        pushedAt: fetched.pushedAt,
-      },
-      llm,
+    const report = await trackAiUsage(pool, Number(currentUser.id), 'discoverability', () =>
+      generateDiscoverabilityReport(
+        {
+          repo,
+          description: fetched.description ?? '',
+          topics: fetched.topics,
+          readme,
+          language: fetched.language,
+          stars: fetched.stars,
+          forks: fetched.forks,
+          openIssues: fetched.openIssues,
+          homepage: fetched.homepage,
+          license: fetched.license,
+          pushedAt: fetched.pushedAt,
+        },
+        llm,
+      ),
     )
     reportId = await saveDiscoverabilityReport(pool, Number(currentUser.id), {
       report,
@@ -321,7 +337,9 @@ export async function generateDiscoverabilityAction(formData: FormData): Promise
   } catch (error) {
     console.error('[discoverability] 生成失败：', error)
     const detail = error instanceof Error ? error.message : ''
-    redirect(`/repos/${repo}/optimize?error=${/JSON|结构不符合/.test(detail) ? 'format' : 'generate'}`)
+    redirect(
+      `/repos/${repo}/optimize?error=${/JSON|结构不符合/.test(detail) ? 'format' : 'generate'}`,
+    )
   }
 
   revalidatePath(`/repos/${repo}/optimize`)

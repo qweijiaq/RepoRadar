@@ -75,6 +75,7 @@ POSTGRES_PORT=5434 docker compose up -d
 - 本机访问可以直接填写 GitHub OAuth App 的 Client ID / Client Secret；
 - 公网访问需要在表单里填写 `SETUP_TOKEN`，否则页面锁定；
 - GitHub OAuth App 的 Authorization callback URL 填 `https://你的域名/api/auth/callback/github`。
+- 同时建议在 `.env` 设置 `AUTH_URL=https://你的域名`，确保 Auth.js 生成的回调地址和 GitHub 后台完全一致。本地开发如果是 `http://localhost:3000`，GitHub 回调也必须写成 `http://localhost:3000/api/auth/callback/github`，不能混用 `127.0.0.1`。
 
 保存后登录，第一个用户或 `ADMIN_LOGINS` 中的用户可以进入设置页配置 AI 模型、邮件通道和站点地址。
 
@@ -172,22 +173,62 @@ volumes:
 
 如果不需要 patch / 依赖升级 / 仓库验证，可以移除 worker 的 Docker socket 挂载。
 
-## 6.5 托管演示实例（可选）
+worker 默认同时执行 2 个任务，可以用 `RADAR_WORKER_CONCURRENCY`（1–8）调整；单个用户最多同时执行 2 个 AI 任务。需要横向扩容时直接启动多个 worker：任务用 `status` 原子领取，同一个任务不会被重复执行；定时采集、清理、周报等使用 PostgreSQL advisory lock 去重。收到停止信号后，worker 会停止领取新任务，并最多等待 `RADAR_WORKER_SHUTDOWN_GRACE_MS`（默认 20 秒）让在途任务收尾，超时未完成的任务由心跳回收。多进程部署时，单用户并发上限按进程计算，如需严格全局限流请在反向代理或任务层再加一层控制。
 
-想公开一个只读演示站，可以不配置模型 Key，直接用预置数据：
+## 6.5 推广/演示实例（可选）
+
+如果官网只用于推广和只读演示，不希望访客在实例里创建账号或保存个人数据，使用推广模式：
 
 ```bash
-# 一条命令：打开演示登录 + 写入演示数据（demo-seed 会跑一次后退出）
-RADAR_DEMO_MODE=1 docker compose --profile demo up -d --build
+# 一条命令：推广模式 + 只读演示 + 写入演示数据
+RADAR_PROMO_MODE=1 RADAR_DEMO_MODE=1 docker compose --profile demo up -d --build
 ```
 
 也可以分开执行：
 
 ```bash
-RADAR_DEMO_MODE=1 docker compose up -d --build
+RADAR_PROMO_MODE=1 RADAR_DEMO_MODE=1 docker compose up -d --build
 docker compose run --rm demo-seed        # 等价于 pnpm radar demo-seed
 # 或者：DATABASE_URL=... pnpm radar demo-seed
 ```
+
+`RADAR_PROMO_MODE=1` 会：
+
+- 在官网顶部显示「推广站 · 只读演示」
+- 关闭普通访客的 GitHub 登录，只保留 `demo-radar` 只读演示账号
+- 登录页明确提示用户自行部署完整实例
+- 建议、同感和公开排期交给独立的 Feedback Desk 服务，不写入 RepoRadar 主库
+
+### 外部留言台 Feedback Desk
+
+官网的「建议与公开排期」读取桌面的 Feedback Desk 公开 API，并用官网自己的 UI 渲染：
+
+```bash
+cd ~/Desktop/feedback-desk
+npm start
+```
+
+RepoRadar 配置：
+
+```env
+FEEDBACK_DESK_URL=http://127.0.0.1:8787
+FEEDBACK_DESK_PROJECT=repo-radar
+```
+
+后台：
+
+```text
+http://127.0.0.1:8787/admin
+```
+
+管理员令牌在 `feedback-desk/data/admin-token.txt`。
+
+注意：
+
+- 官网通过浏览器请求 Feedback Desk 的公开 API，所以 `FEEDBACK_DESK_URL` 必须是访客浏览器能访问的地址；公网部署时不能只写 `127.0.0.1`。
+- 官网 CSP 的 `connect-src` 会自动允许 `FEEDBACK_DESK_URL` 的 origin。
+- 留言和排期保存在 `feedback-desk/data/db.sqlite`，不在 RepoRadar 的 Postgres 里。
+- `FEEDBACK_DESK_URL` 变更后需要重启 Web（或重新构建）让新地址生效。
 
 演示账号 `demo-radar` 带 10 个仓库、画像、收藏、订阅和两个维护项目。**演示账号是只读的**：
 反馈、订阅、设置、收藏集、生成任务和推送订阅都会被拦截并跳回首页，顶部会显示「演示账号只读」；
@@ -196,9 +237,11 @@ docker compose run --rm demo-seed        # 等价于 pnpm radar demo-seed
 注意：
 
 - **演示模式是公开入口**，任何访问者都能以 `demo-radar` 身份浏览；不要在有私有数据的实例上开启。
+- 推广模式不会创建访客账号，也不会保存访客的 GitHub Token 或个人配置。
 - 演示账号没有 GitHub token，不会读取或修改任何真实仓库。
 - 升级前先关闭 `RADAR_DEMO_MODE`，或确认演示数据不包含敏感内容。
 - 需要重置演示数据时重新执行 `demo-seed`（幂等），或删除 `demo-radar` 用户后重跑。
+- 真正给用户使用的完整实例请设置 `RADAR_PROMO_MODE=0`，并配置自己的 GitHub OAuth。
 
 ## 7. 升级
 
@@ -268,7 +311,7 @@ scrape_configs:
       type: Bearer
       credentials: 你的 METRICS_TOKEN
     static_configs:
-      - targets: ["127.0.0.1:3000"]
+      - targets: ['127.0.0.1:3000']
 ```
 
 `/ops` 管理面板会显示任务、投递、token 用量、数据库大小、最近失败和告警记录。worker 每 5 分钟检查失败任务、失败投递、队列积压和心跳超时；告警邮件通过设置页的邮件通道发送，阈值和收件人可在 `/ops` 配置，也可以用 `ALERT_EMAILS` 指定。

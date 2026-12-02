@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { createPortal } from 'react-dom'
+import { useFocusTrap } from '@/lib/use-focus-trap'
 
 interface SearchResult {
   fullName: string
@@ -38,8 +39,10 @@ export function CommandPalette({ compact = false }: { compact?: boolean }) {
   const [loading, setLoading] = useState(false)
   const [active, setActive] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => setMounted(true), [])
+  useFocusTrap(open, panelRef, () => setOpen(false))
 
   useEffect(() => {
     function onKeyDown(event: globalThis.KeyboardEvent) {
@@ -79,7 +82,9 @@ export function CommandPalette({ compact = false }: { compact?: boolean }) {
 
     async function runSearch(): Promise<void> {
       try {
-        const response = await fetch(`/api/search?q=${encodeURIComponent(value)}`, { signal: controller.signal })
+        const response = await fetch(`/api/search?q=${encodeURIComponent(value)}`, {
+          signal: controller.signal,
+        })
         if (!response.ok) {
           setResults([])
           return
@@ -146,7 +151,14 @@ export function CommandPalette({ compact = false }: { compact?: boolean }) {
         title="搜索（⌘K）"
       >
         {compact ? (
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7">
+          <svg
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+          >
             <circle cx="11" cy="11" r="6.5" />
             <path d="m16 16 4 4" />
           </svg>
@@ -165,7 +177,14 @@ export function CommandPalette({ compact = false }: { compact?: boolean }) {
                 if (event.target === event.currentTarget) setOpen(false)
               }}
             >
-              <div className="command-panel" role="dialog" aria-modal="true" aria-label="搜索">
+              <div
+                ref={panelRef}
+                className="command-panel"
+                role="dialog"
+                aria-modal="true"
+                aria-label="搜索"
+                tabIndex={-1}
+              >
                 <input
                   ref={inputRef}
                   className="command-input"
@@ -179,7 +198,9 @@ export function CommandPalette({ compact = false }: { compact?: boolean }) {
 
                 <div className="command-list" role="listbox">
                   {loading ? <p className="command-hint">搜索中…</p> : null}
-                  {!loading && items.length === 0 ? <p className="command-hint">没有匹配结果</p> : null}
+                  {!loading && items.length === 0 ? (
+                    <p className="command-hint">没有匹配结果</p>
+                  ) : null}
                   {items.map((item, index) => (
                     <button
                       key={`${item.key}-${index}`}

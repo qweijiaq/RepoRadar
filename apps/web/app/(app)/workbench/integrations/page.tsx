@@ -27,12 +27,13 @@ import {
   enqueueIntegrationTrialAction,
 } from '@/app/(app)/jobs/enqueue'
 import { auth } from '@/auth'
+import { isDemoLogin } from '@/lib/readonly'
 import { sessionUser } from '@/lib/session'
 import { CopyIntegrationButton } from './copy-button'
 import { QueryToast } from '@/components/ui/QueryToast'
-import { GenerateIntegrationButton } from './generate-button'
 
 export const dynamic = 'force-dynamic'
+export const metadata = { title: '我的项目 — RepoRadar' }
 
 interface IntegrationsPageProps {
   searchParams: Promise<{ error?: string; report?: string }>
@@ -43,6 +44,7 @@ export default async function IntegrationsPage({ searchParams }: IntegrationsPag
   const session = await auth()
   const currentUser = sessionUser(session)
   if (!currentUser) redirect('/login')
+  const readOnly = isDemoLogin(currentUser.login)
 
   const pool = getPool()
   const requestedReport = Number(params.report)
@@ -134,31 +136,22 @@ export default async function IntegrationsPage({ searchParams }: IntegrationsPag
     <div className="page">
       <section className="feed-head">
         <div>
-          <p className="eyebrow">接入建议</p>
-          <h1>给你的项目做补位</h1>
+          <p className="eyebrow">项目</p>
+          <h1>我的项目</h1>
           <p className="feed-meta">
-            以你正在维护的项目为起点，找「当前没有、可以接入」或「已有、可以优化」的开源项目。
+            选一个正在维护的项目，直接做一件事：找候选、做相似对比、看维护周报，或者看依赖。
           </p>
         </div>
         <div className="feed-actions">
-          <Link className="btn small" href="/library?tab=integration&view=project">
-            按维护项目查看
+          <Link className="btn small" href="/discover">
+            发现新项目
           </Link>
           <Link className="btn quiet small" href="/library?tab=integration">
             建议库
           </Link>
           <Link className="btn quiet small" href="/library?tab=history&kind=integration">
-            历史生成
+            历史报告
           </Link>
-          <form action={enqueueIntegrationAction} className="integration-generate">
-            <input
-              className="input"
-              name="focus"
-              placeholder="可选：想补什么能力？例如鉴权、可观测性"
-              maxLength={200}
-            />
-            <GenerateIntegrationButton />
-          </form>
         </div>
       </section>
 
@@ -178,6 +171,113 @@ export default async function IntegrationsPage({ searchParams }: IntegrationsPag
           'compare-format': '对比生成失败：模型返回格式异常，已自动重试，请稍后再试。',
         }}
       />
+
+      <section className="panel" id="projects">
+        <div className="panel-heading-row">
+          <div>
+            <h2>正在维护的项目</h2>
+            <p className="muted small">
+              标记为「维护中」的项目会参与接入建议，每轮最多分析 5 个；没有标记时，AI 会根据最近推送的仓库自动选择。
+              私有仓库需要 GitHub <code>repo</code> 授权后才会同步到列表。
+            </p>
+          </div>
+          <span className="muted small">
+            {projects.length} 个 · {activeProjects.length} 个维护中
+          </span>
+        </div>
+
+        {projects.length > 0 ? (
+          <ul className="project-list">
+            {projects.map((project) => (
+              <li className={project.active ? 'project-row active' : 'project-row'} key={project.repoFullName}>
+                <div className="project-main">
+                  <Link className="repo-name" href={`/r/${project.repoFullName}`}>
+                    {project.repoFullName}
+                  </Link>
+                  <p className="muted small">
+                    {project.description ?? '暂无描述'}
+                    {project.language ? ` · ${project.language}` : ''}
+                  </p>
+                  <span className="project-source">
+                    {project.source === 'owned' ? '自动同步' : '手动添加'}
+                    {project.lastPushedAt
+                      ? ` · 最近推送 ${new Date(project.lastPushedAt).toLocaleDateString('zh-CN')}`
+                      : ''}
+                  </span>
+                </div>
+                <div className="project-actions">
+                  {readOnly ? (
+                    <span className={project.active ? 'chip toggle active' : 'chip toggle'}>
+                      {project.active ? '维护中' : '未启用'}
+                    </span>
+                  ) : (
+                    <form action={toggleProjectActiveAction}>
+                      <input type="hidden" name="repo" value={project.repoFullName} />
+                      <input type="hidden" name="active" value={project.active ? '0' : '1'} />
+                      <button type="submit" className={project.active ? 'chip toggle active' : 'chip toggle'}>
+                        {project.active ? '维护中' : '未启用'}
+                      </button>
+                    </form>
+                  )}
+                  {readOnly ? null : (
+                    <form action={enqueueIntegrationProjectAction}>
+                      <input type="hidden" name="project" value={project.repoFullName} />
+                      <input type="hidden" name="returnTo" value="/workbench/integrations" />
+                      <button className="btn small" type="submit">
+                        找候选
+                      </button>
+                    </form>
+                  )}
+                  <Link
+                    className="btn quiet small"
+                    href={`/workbench/maintain/similar?repo=${encodeURIComponent(project.repoFullName)}`}
+                  >
+                    相似对比
+                  </Link>
+                  <Link className="btn quiet small" href="/workbench/maintain">
+                    维护周报
+                  </Link>
+                  <Link className="btn quiet small" href="/workbench/dependencies">
+                    依赖
+                  </Link>
+                  {!readOnly && project.source === 'manual' ? (
+                    <form action={removeUserProjectAction}>
+                      <input type="hidden" name="repo" value={project.repoFullName} />
+                      <button className="btn quiet small" type="submit">
+                        移除
+                      </button>
+                    </form>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted small">还没有项目。可以在下面手动添加，或先同步 GitHub 画像。</p>
+        )}
+
+        {readOnly ? (
+          <p className="muted small">演示账号只读：可以查看项目和已有报告，生成任务需要自行部署并使用真实 GitHub 登录。</p>
+        ) : (
+          <>
+            <div className="project-batch">
+              <form action={enqueueIntegrationAction}>
+                <button className="btn small" type="submit">
+                  批量分析维护中的项目
+                </button>
+              </form>
+              <p className="muted small">每轮最多 5 个项目。想只分析一个项目，用上面的「找候选」。</p>
+            </div>
+
+            <form action={addUserProjectAction} className="project-add">
+              <input className="input" name="repo" placeholder="owner/repo" />
+              <button className="btn small" type="submit">
+                添加项目
+              </button>
+            </form>
+          </>
+        )}
+      </section>
 
       {impacts.length > 0 ? (
         <section className="panel" id="impact-radar">
@@ -203,82 +303,6 @@ export default async function IntegrationsPage({ searchParams }: IntegrationsPag
           </ul>
         </section>
       ) : null}
-
-      <section className="panel" id="projects">
-        <div className="panel-heading-row">
-          <div>
-            <h2>正在维护的项目</h2>
-            <p className="muted small">
-              标记为「维护中」的项目会参与接入建议，每轮最多分析 5 个；没有标记时，AI 会根据最近推送的仓库自动选择。
-            </p>
-          </div>
-          <span className="muted small">
-            {projects.length} 个 · {activeProjects.length} 个维护中
-          </span>
-        </div>
-
-        {projects.length > 0 ? (
-          <details className="collapsible-section" open={projects.length <= 5}>
-            <summary className="collapsible-summary">
-              <span>项目列表</span>
-              <span className="muted small">点击展开或收起</span>
-            </summary>
-          <ul className="project-list">
-            {projects.map((project) => (
-              <li className={project.active ? 'project-row active' : 'project-row'} key={project.repoFullName}>
-                <div className="project-main">
-                  <Link className="repo-name" href={`/r/${project.repoFullName}`}>
-                    {project.repoFullName}
-                  </Link>
-                  <p className="muted small">
-                    {project.description ?? '暂无描述'}
-                    {project.language ? ` · ${project.language}` : ''}
-                  </p>
-                  <span className="project-source">
-                    {project.source === 'owned' ? '自动同步' : '手动添加'}
-                    {project.lastPushedAt
-                      ? ` · 最近推送 ${new Date(project.lastPushedAt).toLocaleDateString('zh-CN')}`
-                      : ''}
-                  </span>
-                </div>
-                <div className="project-actions">
-                  <form action={toggleProjectActiveAction}>
-                    <input type="hidden" name="repo" value={project.repoFullName} />
-                    <input type="hidden" name="active" value={project.active ? '0' : '1'} />
-                    <button type="submit" className={project.active ? 'chip toggle active' : 'chip toggle'}>
-                      {project.active ? '维护中' : '未启用'}
-                    </button>
-                  </form>
-                  <Link
-                    className="btn quiet small"
-                    href={`/workbench/maintain/similar?repo=${encodeURIComponent(project.repoFullName)}`}
-                  >
-                    相似对比
-                  </Link>
-                  {project.source === 'manual' ? (
-                    <form action={removeUserProjectAction}>
-                      <input type="hidden" name="repo" value={project.repoFullName} />
-                      <button className="btn quiet small" type="submit">
-                        移除
-                      </button>
-                    </form>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-          </details>
-        ) : (
-          <p className="muted small">还没有项目。可以在下面手动添加，或先同步 GitHub 画像。</p>
-        )}
-
-        <form action={addUserProjectAction} className="project-add">
-          <input className="input" name="repo" placeholder="owner/repo" />
-          <button className="btn small" type="submit">
-            添加项目
-          </button>
-        </form>
-      </section>
 
       {latest ? (
         <>

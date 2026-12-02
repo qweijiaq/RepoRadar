@@ -5,6 +5,7 @@ import {
   countActiveJobs,
   createJob,
   failJob,
+  findActiveJob,
   finishJob,
   getJob,
   isJobCancelled,
@@ -58,6 +59,24 @@ describe.skipIf(!hasTestDatabase)('job queue integration', () => {
     // 第二个 worker 再领同一个任务会拿到 null，不会重复执行。
     expect(await markJobRunning(pool, jobId)).toBeNull()
     expect((await getJob(pool, userId, jobId))?.status).toBe('running')
+  })
+
+  it('同一个排队中/运行中的任务会被复用，避免重复扣配额', async () => {
+    if (!pool) throw new Error('pool 未初始化')
+    const jobId = await createJob(pool, { userId, kind: 'enrich', title: '富化', payload: {} })
+
+    expect(await findActiveJob(pool, { userId, kind: 'enrich', title: '富化', payload: {} })).toBe(
+      jobId,
+    )
+    await markJobRunning(pool, jobId)
+    expect(await findActiveJob(pool, { userId, kind: 'enrich', title: '富化', payload: {} })).toBe(
+      jobId,
+    )
+
+    await finishJob(pool, jobId, { href: '/r/acme/radar', label: '完成' })
+    expect(
+      await findActiveJob(pool, { userId, kind: 'enrich', title: '富化', payload: {} }),
+    ).toBeNull()
   })
 
   it('取消请求会立即生效，运行中的任务保留 running 状态', async () => {

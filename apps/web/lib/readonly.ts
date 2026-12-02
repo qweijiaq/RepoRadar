@@ -11,5 +11,5 @@ export function isDemoLogin(login: string | null | undefined): boolean {
  * 演示账号没有 GitHub token，但本地反馈/订阅/设置仍然会写库，所以在这里拦。
  */
 export function assertWritable(login: string | null | undefined): void {
-  if (isDemoLogin(login)) redirect('/feed')
+  if (isDemoLogin(login)) redirect('/feed?demo=readonly')
 }

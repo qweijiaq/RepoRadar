@@ -82,7 +82,11 @@ import { revalidatePath } from 'next/cache'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { auth, signIn, signOut } from '@/auth'
-import { clearGithubCredentials, resolveGithubCredentials, saveGithubCredentials } from '@/lib/oauth-config'
+import {
+  clearGithubCredentials,
+  resolveGithubCredentials,
+  saveGithubCredentials,
+} from '@/lib/oauth-config'
 import {
   clearGithubWebhookSecret,
   isValidWebhookSecret,
@@ -91,6 +95,8 @@ import {
 } from '@/lib/webhook-config'
 import { adminLogins, isAdminUser, requireAdmin } from '@/lib/admin'
 import { assertWritable } from '@/lib/readonly'
+import { guardAiQuota } from '@/lib/quota-guard'
+import { trackAiUsage } from '@/lib/ai-usage'
 import { sessionAccessToken, sessionUser } from '@/lib/session'
 import { rebuildProfile, syncUserTaste } from '@/lib/sync'
 import { findUserById, savePrefs } from '@/lib/users'
@@ -246,7 +252,8 @@ export async function loadDemoTasteAction(): Promise<void> {
   revalidatePath('/feed')
 }
 
-export async function submitFeedbackAction(formData: FormData): Promise<void> {  const session = await auth()
+export async function submitFeedbackAction(formData: FormData): Promise<void> {
+  const session = await auth()
   const currentUser = sessionUser(session)
   if (!currentUser) redirect('/login')
   assertWritable(currentUser.login)
@@ -264,7 +271,12 @@ export async function submitFeedbackAction(formData: FormData): Promise<void> { 
   revalidatePath('/feed')
 }
 
-const SUBSCRIPTION_KIND_VALUES = new Set<SubscriptionKind>(['topic', 'language', 'author', 'release'])
+const SUBSCRIPTION_KIND_VALUES = new Set<SubscriptionKind>([
+  'topic',
+  'language',
+  'author',
+  'release',
+])
 
 function parseSubscriptionKind(value: FormDataEntryValue | null): SubscriptionKind | null {
   const kind = String(value ?? '') as SubscriptionKind
@@ -326,7 +338,8 @@ export async function saveOAuthConfigAction(formData: FormData): Promise<void> {
   const clientId = String(formData.get('clientId') ?? '').trim()
   const submittedSecret = String(formData.get('clientSecret') ?? '').trim()
   // 设置页更新时允许留空 Secret，表示沿用当前值
-  const clientSecret = submittedSecret || (existing?.source === 'database' ? existing.clientSecret : '')
+  const clientSecret =
+    submittedSecret || (existing?.source === 'database' ? existing.clientSecret : '')
 
   if (!isValidGithubClientId(clientId) || !isValidGithubClientSecret(clientSecret)) {
     redirect(currentUser ? '/settings?oauth=invalid' : '/setup?error=invalid')
@@ -410,18 +423,21 @@ export async function inferRepoTopicsAction(formData: FormData): Promise<void> {
   const llm = loadConfig().llm ?? (await loadStoredLlmConfig(pool))
   if (!llm) redirect(`/r/${repo}?topics=llm`)
 
+  await guardAiQuota(pool, Number(currentUser.id))
   const token = await sessionAccessToken(session)
   const readme = token ? await fetchReadme(repo, token).catch(() => null) : null
-  const topics = await inferRepoTopics(
-    {
-      repo,
-      summary: record.summary,
-      description: record.description,
-      language: record.language,
-      existingTopics: record.topics,
-      readme,
-    },
-    llm,
+  const topics = await trackAiUsage(pool, Number(currentUser.id), 'topics', () =>
+    inferRepoTopics(
+      {
+        repo,
+        summary: record.summary,
+        description: record.description,
+        language: record.language,
+        existingTopics: record.topics,
+        readme,
+      },
+      llm,
+    ),
   )
   await saveInferredTopics(pool, repo, topics)
   revalidatePath(`/r/${repo}`)
@@ -447,32 +463,41 @@ export async function generateMissingProfilesAction(formData: FormData): Promise
     target === 'daily'
       ? (await loadDailyRanking(pool, 10)).items
       : selectTrendingItems(await findEnrichedRepos(pool, 500), 10)
-  const profiles = await loadRepoProfiles(pool, items.map((item) => item.fullName))
+  const profiles = await loadRepoProfiles(
+    pool,
+    items.map((item) => item.fullName),
+  )
   const missing = items.filter((item) => !profiles.has(item.fullName)).slice(0, 3)
 
-  for (const item of missing) {
-    try {
-      const context = await loadProjectContext(item.fullName, token)
-      if (!context.readme && !context.manifest) continue
-      const profile = await generateRepoProfile(
-        {
-          repo: item.fullName,
-          description: context.description,
-          readme: context.readme,
-          manifestName: context.manifestName,
-          manifest: context.manifest,
-          topics: item.topics,
-          language: item.language,
-        },
-        llm,
-      )
-      await saveRepoProfile(pool, item.fullName, profile, {
-        model: llm.model,
-        sourceHash: repoProfileSourceHash(context.readme, context.manifest),
-      })
-    } catch (error) {
-      console.error(`[profiles] 生成 ${item.fullName} 失败：`, error)
-    }
+  if (missing.length > 0) {
+    const userId = Number(currentUser.id)
+    await guardAiQuota(pool, userId)
+    await trackAiUsage(pool, userId, 'profiles', async () => {
+      for (const item of missing) {
+        try {
+          const context = await loadProjectContext(item.fullName, token)
+          if (!context.readme && !context.manifest) continue
+          const profile = await generateRepoProfile(
+            {
+              repo: item.fullName,
+              description: context.description,
+              readme: context.readme,
+              manifestName: context.manifestName,
+              manifest: context.manifest,
+              topics: item.topics,
+              language: item.language,
+            },
+            llm,
+          )
+          await saveRepoProfile(pool, item.fullName, profile, {
+            model: llm.model,
+            sourceHash: repoProfileSourceHash(context.readme, context.manifest),
+          })
+        } catch (error) {
+          console.error(`[profiles] 生成 ${item.fullName} 失败：`, error)
+        }
+      }
+    })
   }
 
   revalidatePath('/share/trending')
@@ -493,7 +518,10 @@ export async function generateTrendingPostAction(): Promise<void> {
   const items = selectTrendingItems(await findEnrichedRepos(pool, 500), 10)
   if (items.length === 0) redirect('/share/trending?error=empty')
 
-  const copy = await generateTrendingCopy(items, llm)
+  await guardAiQuota(pool, Number(currentUser.id))
+  const copy = await trackAiUsage(pool, Number(currentUser.id), 'trending-copy', () =>
+    generateTrendingCopy(items, llm),
+  )
   await saveTrendingCopy(pool, trendingDateKey(), copy, {
     model: llm.model,
     generatedAt: new Date().toISOString(),
@@ -515,7 +543,10 @@ export async function generateDailyCopyAction(): Promise<void> {
   const ranking = await loadDailyRanking(pool, 10)
   if (ranking.items.length === 0) redirect('/daily?error=empty')
 
-  const copy = await generateTrendingCopy(ranking.items, llm)
+  await guardAiQuota(pool, Number(currentUser.id))
+  const copy = await trackAiUsage(pool, Number(currentUser.id), 'daily-copy', () =>
+    generateTrendingCopy(ranking.items, llm),
+  )
   await saveTrendingCopy(
     pool,
     ranking.dateKey,
@@ -569,7 +600,14 @@ export async function markInboxCategoryReadAction(formData: FormData): Promise<v
   assertWritable(currentUser.login)
 
   const category = String(formData.get('category') ?? 'all')
-  const aiKinds = ['integration', 'maintainer', 'watch', 'comparison', 'discoverability', 'issue-plan']
+  const aiKinds = [
+    'integration',
+    'maintainer',
+    'watch',
+    'comparison',
+    'discoverability',
+    'issue-plan',
+  ]
   const filter =
     category === 'github'
       ? { prefixes: ['github-'] }
@@ -719,7 +757,8 @@ export async function addUserProjectAction(formData: FormData): Promise<void> {
   assertWritable(currentUser.login)
 
   const fullName = String(formData.get('repo') ?? '').trim()
-  if (!/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(fullName)) redirect('/workbench/integrations?error=invalid')
+  if (!/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(fullName))
+    redirect('/workbench/integrations?error=invalid')
 
   const pool = getPool()
   let repo = await findRepoByFullName(pool, fullName)
@@ -766,7 +805,9 @@ export async function setIntegrationOutcomeAction(formData: FormData): Promise<v
   const repo = String(formData.get('repo') ?? '').trim()
   const status = String(formData.get('status') ?? '') === 'rejected' ? 'rejected' : 'adopted'
   const note = formData.has('note')
-    ? String(formData.get('note') ?? '').trim().slice(0, 300) || null
+    ? String(formData.get('note') ?? '')
+        .trim()
+        .slice(0, 300) || null
     : undefined
   if (!project || !repo) redirect('/workbench/integrations')
 
@@ -819,21 +860,14 @@ export async function markNotificationReadAction(formData: FormData): Promise<vo
   redirect(returnTo)
 }
 
-
 export async function saveNotificationPrefsAction(formData: FormData): Promise<void> {
   const session = await auth()
   const currentUser = sessionUser(session)
   if (!currentUser) redirect('/login')
   assertWritable(currentUser.login)
 
-  const emailKinds = formData
-    .getAll('emailKinds')
-    .map(String)
-    .filter(isNotificationCategory)
-  const pushKinds = formData
-    .getAll('pushKinds')
-    .map(String)
-    .filter(isNotificationCategory)
+  const emailKinds = formData.getAll('emailKinds').map(String).filter(isNotificationCategory)
+  const pushKinds = formData.getAll('pushKinds').map(String).filter(isNotificationCategory)
   const routingConfigured = formData.get('routingConfigured') === '1'
 
   await saveNotificationPrefs(getPool(), Number(currentUser.id), {
@@ -851,7 +885,6 @@ export async function saveNotificationPrefsAction(formData: FormData): Promise<v
   revalidatePath('/inbox')
   redirect('/settings?notify=saved')
 }
-
 
 export async function saveNotificationEmailAction(formData: FormData): Promise<void> {
   const session = await auth()
@@ -950,7 +983,9 @@ export async function deleteAccountAction(formData: FormData): Promise<void> {
   // 如果当前用户是实际管理员且还有其他用户，删除会静默把管理员身份转给下一位，
   // 这里要求先显式配置 ADMIN_LOGINS 再删除。
   if (admins.length === 0 && (await isAdminUser(currentUser))) {
-    const { rows } = await getPool().query<{ count: string }>('SELECT count(*)::text AS count FROM users')
+    const { rows } = await getPool().query<{ count: string }>(
+      'SELECT count(*)::text AS count FROM users',
+    )
     if (Number(rows[0]?.count ?? 0) > 1) redirect('/settings?account=last-admin')
   }
 

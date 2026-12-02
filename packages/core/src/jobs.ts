@@ -117,6 +117,21 @@ function mapJob(row: JobRow): JobRecord {
   }
 }
 
+export async function findActiveJob(
+  pool: DbPool,
+  input: { userId: number; kind: JobKind; title: string; payload: JobPayload },
+): Promise<number | null> {
+  const { rows } = await pool.query<{ id: string }>(
+    `SELECT id FROM ai_jobs
+     WHERE user_id = $1 AND kind = $2 AND title = $3
+       AND (payload - 'token') = ($4::jsonb - 'token')
+       AND status IN ('queued', 'running')
+     ORDER BY id DESC LIMIT 1`,
+    [input.userId, input.kind, input.title, JSON.stringify(input.payload)],
+  )
+  return rows[0] ? Number(rows[0].id) : null
+}
+
 export async function createJob(pool: DbPool, input: NewJob): Promise<number> {
   const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO ai_jobs (user_id, kind, title, payload, status)

@@ -95,7 +95,17 @@ const TREND_BRIEF_CHECK_INTERVAL = 30 * 60 * 1000
 const TEAM_DIGEST_CHECK_INTERVAL = 30 * 60 * 1000
 const DISCOVERY_INTERVAL = 6 * 60 * 60 * 1000
 const DISCOVERY_LOCK_KEY = 728413
+const WORKER_CONCURRENCY = clampInt(process.env.RADAR_WORKER_CONCURRENCY, 2, 1, 8)
+const SHUTDOWN_GRACE_MS = clampInt(process.env.RADAR_WORKER_SHUTDOWN_GRACE_MS, 20_000, 0, 120_000)
 let lastDeliveryDrain = 0
+const inFlight = new Set<Promise<void>>()
+const inFlightIds = new Set<number>()
+
+function clampInt(raw: string | undefined, fallback: number, min: number, max: number): number {
+  const value = Number(raw)
+  if (!Number.isFinite(value)) return fallback
+  return Math.min(max, Math.max(min, Math.trunc(value)))
+}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -110,7 +120,9 @@ async function scheduledActivity(): Promise<void> {
     for (const entry of stored) {
       if (stopping) break
       try {
-        const result = await syncRepoActivity(pool, entry.userId, entry.login, entry.token, { maxProjects: 20 })
+        const result = await syncRepoActivity(pool, entry.userId, entry.login, entry.token, {
+          maxProjects: 20,
+        })
         console.log(`[worker] activity ${entry.login}: ${result.notifications} new`)
       } catch (error) {
         console.error(`[worker] activity ${entry.login} failed:`, error)
@@ -242,13 +254,15 @@ async function runScheduledDiscovery(): Promise<void> {
   // advisory lock 是连接级的，必须和 unlock 使用同一个连接。
   const client = await pool.connect()
   try {
-    const lock = await client.query<{ locked: boolean }>('select pg_try_advisory_lock($1) as locked', [
-      DISCOVERY_LOCK_KEY,
-    ])
+    const lock = await client.query<{ locked: boolean }>(
+      'select pg_try_advisory_lock($1) as locked',
+      [DISCOVERY_LOCK_KEY],
+    )
     if (!lock.rows[0]?.locked) return
     try {
       const status = await loadDiscoveryStatus(pool)
-      if (status.lastRun && Date.now() - new Date(status.lastRun.at).getTime() < DISCOVERY_INTERVAL) return
+      if (status.lastRun && Date.now() - new Date(status.lastRun.at).getTime() < DISCOVERY_INTERVAL)
+        return
       const config = loadConfig()
       const topics = config.search.topics
       if (topics.length === 0) return
@@ -292,7 +306,8 @@ async function scheduledDiscovery(): Promise<void> {
   if (process.env.DISCOVERY_AUTO === 'off') return
   try {
     const status = await loadDiscoveryStatus(pool)
-    if (status.lastRun && Date.now() - new Date(status.lastRun.at).getTime() < DISCOVERY_INTERVAL) return
+    if (status.lastRun && Date.now() - new Date(status.lastRun.at).getTime() < DISCOVERY_INTERVAL)
+      return
     discoveryRunning = true
     void runScheduledDiscovery().finally(() => {
       discoveryRunning = false
@@ -429,6 +444,24 @@ async function scheduledAlerts(): Promise<void> {
   }
 }
 
+async function pumpJobs(): Promise<void> {
+  while (!stopping && inFlight.size < WORKER_CONCURRENCY) {
+    const queued = await listQueuedJobs(pool, WORKER_CONCURRENCY * 2)
+    const next = queued.find((job) => !inFlightIds.has(job.id))
+    if (!next) break
+    inFlightIds.add(next.id)
+    const task = executeJob(pool, next.userId, next.id)
+      .catch((error) => {
+        console.error(`[worker] job #${next.id} crashed:`, error)
+      })
+      .finally(() => {
+        inFlight.delete(task)
+        inFlightIds.delete(next.id)
+      })
+    inFlight.add(task)
+  }
+}
+
 async function drainDeliveries(): Promise<void> {
   if (draining || Date.now() - lastDeliveryDrain < DELIVERY_INTERVAL) return
   draining = true
@@ -480,11 +513,7 @@ async function loop(): Promise<void> {
   while (!stopping) {
     try {
       await recoverStaleJobs(pool)
-      const jobs = await listQueuedJobs(pool, 5)
-      for (const job of jobs) {
-        if (stopping) break
-        await executeJob(pool, job.userId, job.id)
-      }
+      await pumpJobs()
       await drainDeliveries()
       await scheduledActivity()
       await scheduledReleases()
@@ -512,6 +541,19 @@ process.on('SIGTERM', () => {
 })
 
 void loop().finally(async () => {
+  if (inFlight.size > 0) {
+    console.log(
+      `[worker] 等待 ${inFlight.size} 个在途任务结束（最多 ${Math.round(SHUTDOWN_GRACE_MS / 1000)} 秒）`,
+    )
+    const drained = await Promise.race([
+      Promise.allSettled([...inFlight]).then(() => true),
+      sleep(SHUTDOWN_GRACE_MS).then(() => false),
+    ])
+    if (!drained) {
+      console.warn(`[worker] 宽限时间结束，仍有 ${inFlight.size} 个任务未完成，将由心跳回收。`)
+      process.exit(0)
+    }
+  }
   await pool.end()
   console.log('[worker] stopped')
 })

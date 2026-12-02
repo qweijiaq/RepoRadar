@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useFocusTrap } from '@/lib/use-focus-trap'
 
 interface ConfirmDialogProps {
   action: (formData: FormData) => void | Promise<void>
@@ -25,21 +26,18 @@ export function ConfirmDialog({
   const [open, setOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
   const submitRef = useRef<HTMLButtonElement>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
 
   useEffect(() => setMounted(true), [])
+  useFocusTrap(open, dialogRef, () => setOpen(false))
 
   useEffect(() => {
     if (!open) return
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    function onKeyDown(event: globalThis.KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('keydown', onKeyDown)
     return () => {
       document.body.style.overflow = previousOverflow
-      document.removeEventListener('keydown', onKeyDown)
     }
   }, [open])
 
@@ -68,7 +66,14 @@ export function ConfirmDialog({
                 if (event.target === event.currentTarget) setOpen(false)
               }}
             >
-              <div className="ui-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+              <div
+                ref={dialogRef}
+                className="ui-dialog"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={titleId}
+                tabIndex={-1}
+              >
                 <h2 id={titleId}>{title}</h2>
                 <p>{description}</p>
                 <div className="ui-dialog-actions">

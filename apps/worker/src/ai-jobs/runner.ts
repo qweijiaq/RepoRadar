@@ -4,6 +4,7 @@ import {
   assertJobQuota,
   createJob,
   failJob,
+  findActiveJob,
   finishJob,
   getJob,
   isJobCancelled,
@@ -24,8 +25,14 @@ import {
 import { runJobHandler } from './handlers.js'
 
 const JOB_TIMEOUT_MS = 10 * 60 * 1000
-const MAX_CONCURRENT_PER_USER = 2
+const MAX_CONCURRENT_PER_USER = clampInt(process.env.RADAR_USER_JOB_CONCURRENCY, 2, 1, 8)
 const activeByUser = new Map<number, number>()
+
+function clampInt(raw: string | undefined, fallback: number, min: number, max: number): number {
+  const value = Number(raw)
+  if (!Number.isFinite(value)) return fallback
+  return Math.min(max, Math.max(min, Math.trunc(value)))
+}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
@@ -143,6 +150,8 @@ export async function enqueueJob(
   },
 ): Promise<number> {
   const job: NewJob = input
+  const existing = await findActiveJob(pool, input)
+  if (existing) return existing
   await assertJobQuota(pool, input.userId, input.kind)
   if (jobUsesAi(input.kind)) await assertAiQuota(pool, input.userId)
   const id = await createJob(pool, job)

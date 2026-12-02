@@ -49,10 +49,15 @@ export default defineConfig({
     timeout: 180_000,
     env: {
       ...inheritedEnv,
+      NODE_ENV: 'development',
       AUTH_DEV_MODE: '1',
       RADAR_DEMO_MODE: '1',
+      RADAR_PROMO_MODE: '0',
       ADMIN_LOGINS: 'demo',
-      AUTH_SECRET: process.env.E2E_AUTH_SECRET || process.env.AUTH_SECRET || 'e2e-only-not-a-production-secret',
+      AUTH_SECRET:
+        process.env.E2E_AUTH_SECRET ||
+        process.env.AUTH_SECRET ||
+        'e2e-only-not-a-production-secret',
       DATABASE_URL: process.env.DATABASE_URL || 'postgres://radar:radar@localhost:5433/radar',
       NEXT_DIST_DIR: '.next-e2e',
       METRICS_TOKEN: '',

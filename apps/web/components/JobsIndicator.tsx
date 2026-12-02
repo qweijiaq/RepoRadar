@@ -16,6 +16,7 @@ export function JobsIndicator({ compact = false }: { compact?: boolean }) {
     let cancelled = false
 
     async function load() {
+      if (document.visibilityState !== 'visible') return
       try {
         const response = await fetch('/api/jobs', { cache: 'no-store' })
         if (!response.ok) return
@@ -26,11 +27,17 @@ export function JobsIndicator({ compact = false }: { compact?: boolean }) {
       }
     }
 
+    function onVisibilityChange(): void {
+      if (document.visibilityState === 'visible') void load()
+    }
+
     void load()
-    const timer = setInterval(() => void load(), 3000)
+    const timer = window.setInterval(() => void load(), 3000)
+    document.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
       cancelled = true
-      clearInterval(timer)
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [])
 
@@ -44,7 +51,14 @@ export function JobsIndicator({ compact = false }: { compact?: boolean }) {
       title="后台任务"
     >
       {compact ? (
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7">
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.7"
+        >
           <path d="M9 6h11M9 12h11M9 18h11" />
           <path d="m4 6 1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2" />
         </svg>

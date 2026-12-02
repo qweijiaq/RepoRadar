@@ -26,7 +26,18 @@ export default async function SetupPage({ searchParams }: SetupPageProps) {
   const forwardedProto = headerList.get('x-forwarded-proto')
   const isLocal = isLocalSetupHost(host)
   const proto = forwardedProto ?? (isLocal ? 'http' : 'https')
-  const baseUrl = `${proto}://${host}`
+  // Auth.js 优先使用 AUTH_URL/NEXTAUTH_URL 生成 OAuth 回调地址；
+  // 这里保持一致，避免设置页显示的回调和 GitHub 实际收到的不一样。
+  const configuredAuthUrl = process.env.AUTH_URL?.trim() || process.env.NEXTAUTH_URL?.trim()
+  let baseUrl = `${proto}://${host}`
+  if (configuredAuthUrl) {
+    try {
+      const url = new URL(configuredAuthUrl)
+      baseUrl = `${url.protocol}//${url.host}`
+    } catch {
+      // 配置值不合法时继续用请求 host
+    }
+  }
   const callbackUrl = `${baseUrl}/api/auth/callback/github`
   const setupToken = process.env.SETUP_TOKEN?.trim() ?? ''
   const requiresSetupToken = !isLocal && Boolean(setupToken)

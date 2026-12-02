@@ -23,7 +23,7 @@ export default function PrivacyPage() {
       <section className="panel">
         <h2>用途与共享</h2>
         <p className="muted">
-          数据用于个性化推荐、生成报告、发送你开启的通知、维护账号安全和排查故障。RepoRadar 会把必要的仓库/Issue 内容发送给你配置的模型服务商；邮件通过你配置的 SMTP 发送；推送通过浏览器 Push 服务发送；GitHub 数据来自 GitHub API。除此之外不会出售个人数据。
+          数据用于个性化推荐、生成报告、发送你开启的通知、维护账号安全和排查故障。官网的“建议与公开排期”由独立的 Feedback Desk 服务提供，留言、同感、处理状态和公开回复保存在该服务自己的数据库里，不进入 RepoRadar 主库；具体规则以该服务的隐私说明为准。RepoRadar 会把必要的仓库/Issue 内容发送给你配置的模型服务商；邮件通过你配置的 SMTP 发送；推送通过浏览器 Push 服务发送；GitHub 数据来自 GitHub API。除此之外不会出售个人数据。
         </p>
       </section>
 

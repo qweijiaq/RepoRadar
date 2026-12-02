@@ -1,23 +1,23 @@
 :root {
   color-scheme: light dark;
-  --bg: #f6f8fc;
+  --bg: #f7f7f4;
   --surface: #ffffff;
-  --line: rgba(15, 23, 42, 0.12);
-  --text: #0f172a;
-  --text-45: rgba(15, 23, 42, 0.45);
-  --accent: #2563eb;
-  --accent-soft: rgba(37, 99, 235, 0.09);
+  --line: rgba(21, 22, 26, 0.1);
+  --text: #15161a;
+  --text-45: rgba(21, 22, 26, 0.58);
+  --accent: #2f55d4;
+  --accent-soft: rgba(47, 85, 212, 0.07);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #080b11;
-    --surface: #0f141d;
-    --line: rgba(148, 163, 184, 0.18);
-    --text: #e8eef8;
-    --text-45: rgba(232, 238, 248, 0.46);
-    --accent: #4f8cff;
-    --accent-soft: rgba(79, 140, 255, 0.12);
+    --bg: #0c0d0f;
+    --surface: #141519;
+    --line: rgba(236, 238, 242, 0.12);
+    --text: #edeef1;
+    --text-45: rgba(237, 238, 241, 0.58);
+    --accent: #8ea8ff;
+    --accent-soft: rgba(142, 168, 255, 0.12);
   }
 }
 
@@ -31,11 +31,10 @@ body {
   min-height: 100vh;
   margin: 0;
   padding: 24px;
-  background:
-    radial-gradient(circle at 20% 0%, var(--accent-soft), transparent 45%),
-    var(--bg);
+  background: radial-gradient(circle at 20% 0%, var(--accent-soft), transparent 45%), var(--bg);
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Segoe UI', sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Segoe UI', sans-serif;
 }
 
 .offline-card {
@@ -44,14 +43,14 @@ body {
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--surface);
-  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.12);
+  box-shadow: 0 24px 60px rgba(21, 22, 26, 0.1);
 }
 
 .eyebrow {
   margin: 0 0 10px;
   color: var(--text-45);
   font-family: 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.22em;
 }
 

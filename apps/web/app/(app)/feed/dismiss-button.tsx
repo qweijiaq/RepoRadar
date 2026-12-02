@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal, useFormStatus } from 'react-dom'
+import { useFocusTrap } from '@/lib/use-focus-trap'
 import { dismissFeedItemAction } from './actions'
 
 const REASONS = [
@@ -39,21 +40,18 @@ export function FeedDismissButton({
   const [open, setOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
   const [reason, setReason] = useState<FeedDismissReason | null>(null)
+  const dialogRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
 
   useEffect(() => setMounted(true), [])
+  useFocusTrap(open, dialogRef, () => setOpen(false))
 
   useEffect(() => {
     if (!open) return
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    function onKeyDown(event: globalThis.KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('keydown', onKeyDown)
     return () => {
       document.body.style.overflow = previousOverflow
-      document.removeEventListener('keydown', onKeyDown)
     }
   }, [open])
 
@@ -75,7 +73,14 @@ export function FeedDismissButton({
                 if (event.target === event.currentTarget) setOpen(false)
               }}
             >
-              <div className="ui-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+              <div
+                ref={dialogRef}
+                className="ui-dialog"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={titleId}
+                tabIndex={-1}
+              >
                 <h2 id={titleId}>为什么不想看？</h2>
                 <p>告诉雷达原因，下次会按这个方向调整，而不只是隐藏这一条。</p>
                 <form action={dismissFeedItemAction} className="dismiss-form">
@@ -88,7 +93,9 @@ export function FeedDismissButton({
                       <button
                         key={option.value}
                         type="button"
-                        className={reason === option.value ? 'dismiss-option active' : 'dismiss-option'}
+                        className={
+                          reason === option.value ? 'dismiss-option active' : 'dismiss-option'
+                        }
                         onClick={() => setReason(option.value)}
                       >
                         <span className="dismiss-radio" aria-hidden="true">

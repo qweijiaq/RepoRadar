@@ -1,7 +1,8 @@
 'use client'
 
-import { useActionState, useEffect, useId, useMemo, useState, type ReactNode } from 'react'
+import { useActionState, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useFocusTrap } from '@/lib/use-focus-trap'
 import Link from 'next/link'
 import type { ManagedRepo } from '@repo-radar/core'
 import { UiSelect } from '@/components/ui/Select'
@@ -56,22 +57,19 @@ function Modal({
   wide?: boolean
 }) {
   const titleId = useId()
+  const dialogRef = useRef<HTMLDivElement>(null)
   const [mounted, setMounted] = useState(false)
 
   useEffect(() => setMounted(true), [])
+  useFocusTrap(true, dialogRef, onClose)
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    function onKeyDown(event: globalThis.KeyboardEvent) {
-      if (event.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKeyDown)
     return () => {
       document.body.style.overflow = previousOverflow
-      document.removeEventListener('keydown', onKeyDown)
     }
-  }, [onClose])
+  }, [])
 
   if (!mounted) return null
 
@@ -82,7 +80,14 @@ function Modal({
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <div className={wide ? 'ui-dialog wide' : 'ui-dialog'} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <div
+        ref={dialogRef}
+        className={wide ? 'ui-dialog wide' : 'ui-dialog'}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
         <div className="repo-dialog-head">
           <h2 id={titleId}>{title}</h2>
           <button type="button" className="repo-dialog-close" aria-label="关闭" onClick={onClose}>
@@ -297,7 +302,11 @@ function BatchEditDialog({ repos, onClose }: { repos: string[]; onClose: () => v
           />
         </label>
         <input type="hidden" name="clearDescription" value={clearDescription ? '1' : '0'} />
-        <UiCheck checked={clearDescription} onChange={setClearDescription} label="清空这些仓库的描述" />
+        <UiCheck
+          checked={clearDescription}
+          onChange={setClearDescription}
+          label="清空这些仓库的描述"
+        />
         <div className="repo-form-grid">
           <div className="field">
             <span>可见性</span>
@@ -382,16 +391,18 @@ function DeleteDialog({
         {repos.map((repo) => (
           <input key={repo} type="hidden" name="repos" value={repo} />
         ))}
-        <p className="muted">
-          即将从 GitHub 永久删除以下仓库，此操作不可恢复：
-        </p>
+        <p className="muted">即将从 GitHub 永久删除以下仓库，此操作不可恢复：</p>
         <ul className="repo-delete-list">
           {repos.map((repo) => (
             <li key={repo}>{repo}</li>
           ))}
         </ul>
         <input type="hidden" name="confirm" value={confirmed ? 'yes' : 'no'} />
-        <UiCheck checked={confirmed} onChange={setConfirmed} label="我确认删除这些仓库，且不可恢复" />
+        <UiCheck
+          checked={confirmed}
+          onChange={setConfirmed}
+          label="我确认删除这些仓库，且不可恢复"
+        />
         <Result state={state} />
         <div className="ui-dialog-actions">
           <button type="button" className="btn quiet" onClick={onClose}>
@@ -442,7 +453,8 @@ export function RepoManager({
     })
   }, [initialRepos])
 
-  const allVisibleSelected = filtered.length > 0 && filtered.every((repo) => selected.has(repo.fullName))
+  const allVisibleSelected =
+    filtered.length > 0 && filtered.every((repo) => selected.has(repo.fullName))
   const selectedRepos = [...selected]
 
   function toggle(repo: string) {
@@ -482,7 +494,11 @@ export function RepoManager({
           </span>
         </div>
         <div className="repo-toolbar-actions">
-          <button type="button" className="btn small solid" onClick={() => setDialog({ kind: 'create' })}>
+          <button
+            type="button"
+            className="btn small solid"
+            onClick={() => setDialog({ kind: 'create' })}
+          >
             新建仓库
           </button>
           <button
@@ -505,14 +521,22 @@ export function RepoManager({
       </div>
 
       <div className="repo-selectbar">
-        <UiCheck checked={allVisibleSelected} onChange={toggleAll} label={`全选当前 ${filtered.length} 个`} />
-        <span className="muted small">{selectedRepos.length > 0 ? `已选 ${selectedRepos.length} 个` : '未选择'}</span>
+        <UiCheck
+          checked={allVisibleSelected}
+          onChange={toggleAll}
+          label={`全选当前 ${filtered.length} 个`}
+        />
+        <span className="muted small">
+          {selectedRepos.length > 0 ? `已选 ${selectedRepos.length} 个` : '未选择'}
+        </span>
       </div>
 
       {filtered.length === 0 ? (
         <div className="empty">
           <p>{initialRepos.length === 0 ? '你还没有 GitHub 仓库。' : '没有匹配的仓库。'}</p>
-          <p className="small">{initialRepos.length === 0 ? '点击右上角「新建仓库」开始。' : '换个关键词试试。'}</p>
+          <p className="small">
+            {initialRepos.length === 0 ? '点击右上角「新建仓库」开始。' : '换个关键词试试。'}
+          </p>
         </div>
       ) : (
         <details
@@ -523,52 +547,58 @@ export function RepoManager({
             <span>仓库列表</span>
             <span className="muted small">{filtered.length} 个 · 点击展开或收起</span>
           </summary>
-        <ul className="repo-manage-list">
-          {filtered.map((repo) => {
-            const checked = selected.has(repo.fullName)
-            return (
-              <li className={checked ? 'repo-manage-row selected' : 'repo-manage-row'} key={repo.fullName}>
-                <UiCheck
-                  checked={checked}
-                  onChange={() => toggle(repo.fullName)}
-                  label={<span className="sr-only">选择 {repo.fullName}</span>}
-                />
-                <div className="repo-manage-main">
-                  <div className="repo-manage-head">
-                    <a className="repo-name" href={repo.htmlUrl} target="_blank" rel="noreferrer">
-                      {repo.fullName}
-                    </a>
-                    <span className="chip subtle">{repo.private ? '私有' : '公开'}</span>
-                    {repo.archived ? <span className="chip">已归档</span> : null}
-                    {repo.fork ? <span className="chip subtle">Fork</span> : null}
-                    {repo.stars > 0 ? <span className="repo-stars">★ {repo.stars}</span> : null}
+          <ul className="repo-manage-list">
+            {filtered.map((repo) => {
+              const checked = selected.has(repo.fullName)
+              return (
+                <li
+                  className={checked ? 'repo-manage-row selected' : 'repo-manage-row'}
+                  key={repo.fullName}
+                >
+                  <UiCheck
+                    checked={checked}
+                    onChange={() => toggle(repo.fullName)}
+                    label={<span className="sr-only">选择 {repo.fullName}</span>}
+                  />
+                  <div className="repo-manage-main">
+                    <div className="repo-manage-head">
+                      <a className="repo-name" href={repo.htmlUrl} target="_blank" rel="noreferrer">
+                        {repo.fullName}
+                      </a>
+                      <span className="chip subtle">{repo.private ? '私有' : '公开'}</span>
+                      {repo.archived ? <span className="chip">已归档</span> : null}
+                      {repo.fork ? <span className="chip subtle">Fork</span> : null}
+                      {repo.stars > 0 ? <span className="repo-stars">★ {repo.stars}</span> : null}
+                    </div>
+                    <p className="muted small">{repo.description || '暂无描述'}</p>
+                    <span className="repo-meta">
+                      更新于 {formatDate(repo.updatedAt ?? repo.pushedAt)} · 默认分支{' '}
+                      {repo.defaultBranch}
+                    </span>
                   </div>
-                  <p className="muted small">{repo.description || '暂无描述'}</p>
-                  <span className="repo-meta">
-                    更新于 {formatDate(repo.updatedAt ?? repo.pushedAt)} · 默认分支 {repo.defaultBranch}
-                  </span>
-                </div>
-                <div className="repo-row-actions">
-                  <Link className="btn quiet small" href={`/repos/${repo.fullName}/optimize`}>
-                    曝光优化
-                  </Link>
-                  <button
-                    type="button"
-                    className="btn quiet small"
-                    onClick={() => setDialog({ kind: 'edit', repo })}
-                  >
-                    编辑
-                  </button>
-                </div>
-              </li>
-            )
-          })}
-        </ul>
+                  <div className="repo-row-actions">
+                    <Link className="btn quiet small" href={`/repos/${repo.fullName}/optimize`}>
+                      曝光优化
+                    </Link>
+                    <button
+                      type="button"
+                      className="btn quiet small"
+                      onClick={() => setDialog({ kind: 'edit', repo })}
+                    >
+                      编辑
+                    </button>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
         </details>
       )}
 
       {dialog?.kind === 'create' ? <CreateDialog onClose={() => setDialog(null)} /> : null}
-      {dialog?.kind === 'batch' ? <BatchEditDialog repos={selectedRepos} onClose={() => setDialog(null)} /> : null}
+      {dialog?.kind === 'batch' ? (
+        <BatchEditDialog repos={selectedRepos} onClose={() => setDialog(null)} />
+      ) : null}
       {dialog?.kind === 'delete' ? (
         <DeleteDialog repos={selectedRepos} canDelete={canDelete} onClose={() => setDialog(null)} />
       ) : null}

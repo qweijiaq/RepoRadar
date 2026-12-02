@@ -62,6 +62,7 @@ describe.skipIf(!hasTestDatabase)('database integration', () => {
       '0023_team_project_shares',
       '0024_feed_snapshot_version',
       '0025_team_digest',
+      '0028_drop_site_community',
     ])
   })
 

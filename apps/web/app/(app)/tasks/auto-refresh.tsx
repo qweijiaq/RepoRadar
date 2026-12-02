@@ -7,8 +7,10 @@ export function JobAutoRefresh() {
   const router = useRouter()
 
   useEffect(() => {
-    const timer = setInterval(() => router.refresh(), 2500)
-    return () => clearInterval(timer)
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') router.refresh()
+    }, 2500)
+    return () => window.clearInterval(timer)
   }, [router])
 
   return null
