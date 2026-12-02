@@ -22,6 +22,7 @@ interface CommandItem {
 
 const ACTIONS: CommandItem[] = [
   { key: 'feed', label: '雷达', hint: '今日推荐', href: '/feed' },
+  { key: 'daily', label: '每日雷达', hint: '每日飙升榜 Top10', href: '/daily' },
   { key: 'workbench', label: '工作台', hint: '维护、接入、关注和周报', href: '/workbench' },
   { key: 'integrations', label: '接入', hint: 'GitHub App 与仓库接入', href: '/workbench/integrations' },
   { key: 'copilot', label: '问雷达', hint: 'AI 助手问答', href: '/workbench/copilot' },

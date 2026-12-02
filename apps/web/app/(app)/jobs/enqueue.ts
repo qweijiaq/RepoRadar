@@ -9,6 +9,7 @@ import {
   getPool,
   encryptJobToken,
   safeInternalRedirect,
+  recoverStaleJobs,
 } from '@repo-radar/core'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
@@ -45,6 +46,21 @@ function withQuery(path: string, key: string, value: string): string {
   return `${path}${separator}${encodeURIComponent(key)}=${encodeURIComponent(value)}`
 }
 
+// inline 部署（RADAR_INLINE_JOBS 默认开）无常驻 worker，僵尸 running 任务只能靠入队侧节流回收。
+let lastStaleRecovery = 0
+const STALE_RECOVERY_INTERVAL_MS = 60_000
+
+async function recoverStaleJobsThrottled(pool: ReturnType<typeof getPool>): Promise<void> {
+  const now = Date.now()
+  if (now - lastStaleRecovery < STALE_RECOVERY_INTERVAL_MS) return
+  lastStaleRecovery = now
+  try {
+    await recoverStaleJobs(pool)
+  } catch (error) {
+    console.error('[jobs] 僵尸任务回收失败：', error)
+  }
+}
+
 async function enqueueAndGo(
   pool: ReturnType<typeof getPool>,
   userId: number,
@@ -52,6 +68,7 @@ async function enqueueAndGo(
   title: string,
   payload: Parameters<typeof enqueueJob>[1]['payload'],
 ): Promise<never> {
+  await recoverStaleJobsThrottled(pool)
   try {
     const jobId = await enqueueJob(pool, { userId, kind, title, payload })
     revalidatePath('/tasks')

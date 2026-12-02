@@ -175,6 +175,8 @@ volumes:
 
 worker 默认同时执行 2 个任务，可以用 `RADAR_WORKER_CONCURRENCY`（1–8）调整；单个用户最多同时执行 2 个 AI 任务。需要横向扩容时直接启动多个 worker：任务用 `status` 原子领取，同一个任务不会被重复执行；定时采集、清理、周报等使用 PostgreSQL advisory lock 去重。收到停止信号后，worker 会停止领取新任务，并最多等待 `RADAR_WORKER_SHUTDOWN_GRACE_MS`（默认 20 秒）让在途任务收尾，超时未完成的任务由心跳回收。多进程部署时，单用户并发上限按进程计算，如需严格全局限流请在反向代理或任务层再加一层控制。
 
+worker 非常驻时（如不单独起 worker、靠 `RADAR_INLINE_JOBS` 默认值在 Web 进程内跑任务），Web 进程崩溃遗留的 running 僵尸任务没有周期回收器，只能依赖后续任务入队时触发的节流回收（至多 60 秒一次）。生产建议 worker 常驻（docker-compose 已如此，并显式设置 `RADAR_INLINE_JOBS=0`）。
+
 ### 沙箱资源调优
 
 上面那套沙箱参数里，资源上限是可以在部署时调的。`packages/core/src/sandbox.ts` 每次 `docker run` 会读这三个环境变量，留空或全空白时用代码默认值：

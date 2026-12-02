@@ -166,6 +166,8 @@ export interface EnsureUserInput {
 export const SYSTEM_LOGIN = 'radar-system'
 
 export async function ensureUser(pool: DbPool, input: EnsureUserInput): Promise<number> {
+  // 保留名：真实 GitHub 账号可能叫 radar-system，放行会收养或伪冒 seed 的系统行；系统行只由迁移写入。
+  if (input.login === SYSTEM_LOGIN) throw new Error('radar-system 为保留账号名，不能通过 ensureUser 创建或更新')
   const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO users (login, github_id, name, email, avatar_url)
      VALUES ($1, $2, $3, $4, $5)

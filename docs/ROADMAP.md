@@ -8,7 +8,7 @@
 
 - 采集 → 富化 → 个性化排序 → 反馈 / 多样性 → 摘要 → Web / MCP 分发。
 - 订阅（topic / language / author / release）、release 追踪、加速度雷达。
-- 430+ 个单元测试、类型检查、lint、生产构建和 Playwright E2E（含写流程覆盖）。
+- 398 个单元测试 + 58 个真库集成测试，另有类型检查、lint、生产构建和 Playwright E2E（含写流程覆盖）。
 - 真实模型已经跑过维护周报、接入建议、相似项目对比和曝光优化，并产出了可回看的报告。
 - git、Apache-2.0 LICENSE、GitHub Actions CI、Docker Compose、部署/运维/开发文档都已补齐。
 - MCP server、订阅、反馈、通知和后台任务队列可以工作。

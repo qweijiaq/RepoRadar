@@ -9,6 +9,11 @@ export const metadata = { title: '更多 — RepoRadar' }
 
 const LINKS = [
   {
+    href: '/daily',
+    title: '每日雷达',
+    body: 'GitHub 每日飙升 Top10，按天回看榜单。',
+  },
+  {
     href: '/discover',
     title: '发现',
     body: '用一句话描述你想找的能力，跨仓库召回候选。',
