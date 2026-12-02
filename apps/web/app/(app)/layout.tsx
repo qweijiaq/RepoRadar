@@ -29,16 +29,40 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <nav className="site-nav">
           {currentUser ? (
             <>
-              <NavLink href="/feed">今日</NavLink>
-              <NavLink href="/workbench/integrations">项目</NavLink>
-              <NavLink href="/library">报告</NavLink>
-              <NavLink href="/more">更多</NavLink>
+              <NavLink href="/feed" activePrefixes={['/feed', '/collections']}>
+                今日
+              </NavLink>
+              <NavLink
+                href="/workbench/integrations"
+                activePrefixes={[
+                  '/workbench',
+                  '/repos',
+                  '/maintain',
+                  '/issue',
+                  '/issue-plan',
+                  '/patch',
+                  '/compare',
+                  '/watch',
+                  '/integrations',
+                ]}
+              >
+                项目
+              </NavLink>
+              <NavLink href="/library" activePrefixes={['/library', '/history']}>
+                报告
+              </NavLink>
+              <NavLink
+                href="/more"
+                activePrefixes={['/more', '/discover', '/trends', '/teams', '/ops', '/daily']}
+              >
+                更多
+              </NavLink>
               <NavLink href="/settings">设置</NavLink>
               <div className="nav-utilities">
                 <CommandPalette compact />
-                <Link
-                  className="icon-button inbox-button"
+                <NavLink
                   href="/inbox"
+                  className="icon-button inbox-button nav-link"
                   aria-label="动态"
                   title="动态"
                 >
@@ -56,7 +80,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                   <Suspense fallback={null}>
                     <UnreadBadge userId={Number(currentUser.id)} />
                   </Suspense>
-                </Link>
+                </NavLink>
                 <Link
                   className="icon-button"
                   href="/workbench/copilot"

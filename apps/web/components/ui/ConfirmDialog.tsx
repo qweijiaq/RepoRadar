@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, useTransition } from 'react'
 import { createPortal } from 'react-dom'
 import { useFocusTrap } from '@/lib/use-focus-trap'
 
@@ -25,7 +25,8 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const [open, setOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
-  const submitRef = useRef<HTMLButtonElement>(null)
+  const [isPending, startTransition] = useTransition()
+  const formRef = useRef<HTMLFormElement>(null)
   const dialogRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
 
@@ -42,20 +43,23 @@ export function ConfirmDialog({
   }, [open])
 
   function confirm() {
-    setOpen(false)
-    submitRef.current?.click()
+    const form = formRef.current
+    if (!form || isPending) return
+    startTransition(async () => {
+      await action(new FormData(form))
+      setOpen(false)
+    })
   }
 
   return (
     <>
-      <form action={action}>
+      <form ref={formRef} action={action}>
         {Object.entries(fields).map(([key, value]) => (
           <input key={key} type="hidden" name={key} value={value} />
         ))}
         <button type="button" className={triggerClassName} onClick={() => setOpen(true)}>
           {triggerLabel}
         </button>
-        <button ref={submitRef} type="submit" hidden />
       </form>
 
       {mounted && open
@@ -80,7 +84,12 @@ export function ConfirmDialog({
                   <button type="button" className="btn quiet" onClick={() => setOpen(false)}>
                     取消
                   </button>
-                  <button type="button" className="btn danger" onClick={confirm}>
+                  <button
+                    type="button"
+                    className="btn danger"
+                    onClick={confirm}
+                    disabled={isPending}
+                  >
                     {confirmLabel}
                   </button>
                 </div>

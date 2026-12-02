@@ -229,13 +229,18 @@ export default async function TeamsPage({ searchParams }: TeamsPageProps) {
                           </button>
                         </form>
                         {member.userId !== userId ? (
-                          <form action={removeTeamMemberAction}>
-                            <input type="hidden" name="teamId" value={detailed.id} />
-                            <input type="hidden" name="userId" value={member.userId} />
-                            <button className="btn quiet danger small" type="submit">
-                              移除
-                            </button>
-                          </form>
+                          <ConfirmDialog
+                            action={removeTeamMemberAction}
+                            fields={{
+                              teamId: String(detailed.id),
+                              userId: String(member.userId),
+                            }}
+                            triggerLabel="移除"
+                            triggerClassName="btn quiet danger small"
+                            title={`移除成员 ${member.login}`}
+                            description={`${member.login} 将失去对该团队的访问权限，之后可以重新邀请。`}
+                            confirmLabel="确认移除"
+                          />
                         ) : null}
                       </div>
                     ) : null}

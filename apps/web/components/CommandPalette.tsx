@@ -23,10 +23,17 @@ interface CommandItem {
 const ACTIONS: CommandItem[] = [
   { key: 'feed', label: '雷达', hint: '今日推荐', href: '/feed' },
   { key: 'workbench', label: '工作台', hint: '维护、接入、关注和周报', href: '/workbench' },
+  { key: 'integrations', label: '接入', hint: 'GitHub App 与仓库接入', href: '/workbench/integrations' },
+  { key: 'copilot', label: '问雷达', hint: 'AI 助手问答', href: '/workbench/copilot' },
   { key: 'library', label: '建议库', hint: '历史推荐按库汇总', href: '/library' },
   { key: 'repos', label: '仓库', hint: '管理 GitHub 仓库', href: '/repos' },
   { key: 'collections', label: '收藏集', hint: '你的收藏', href: '/feed?tab=collections' },
+  { key: 'teams', label: '团队', hint: '共享收藏集与团队周报', href: '/teams' },
+  { key: 'discover', label: '发现', hint: '一句话跨仓库召回候选', href: '/discover' },
+  { key: 'trends', label: '趋势', hint: 'star 增长与主题动量', href: '/trends' },
+  { key: 'tasks', label: '任务', hint: '后台 AI 任务进度与重试', href: '/tasks' },
   { key: 'inbox', label: '收件箱', hint: '版本更新与动态', href: '/inbox' },
+  { key: 'more', label: '更多', hint: '全部功能入口', href: '/more' },
   { key: 'settings', label: '设置', hint: '模型与口味', href: '/settings' },
 ]
 

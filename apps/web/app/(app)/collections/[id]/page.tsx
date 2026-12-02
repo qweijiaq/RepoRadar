@@ -207,14 +207,19 @@ export default async function CollectionDetailPage({ params, searchParams }: Col
                     {item.note ? <p className="repo-reason">备注：{item.note}</p> : null}
                   </div>
                   {canEdit ? (
-                    <form action={removeCollectionItemAction}>
-                      <input type="hidden" name="collectionId" value={collection.id} />
-                      <input type="hidden" name="repo" value={item.repoFullName} />
-                      <input type="hidden" name="returnTo" value={`/collections/${id}#items`} />
-                      <button className="btn quiet small" type="submit">
-                        移除
-                      </button>
-                    </form>
+                    <ConfirmDialog
+                      action={removeCollectionItemAction}
+                      fields={{
+                        collectionId: String(collection.id),
+                        repo: item.repoFullName,
+                        returnTo: `/collections/${id}#items`,
+                      }}
+                      triggerLabel="移除"
+                      triggerClassName="btn quiet small"
+                      title="从收藏集移除"
+                      description={`将从「${collection.name}」移除 ${item.repoFullName}，仓库本身不受影响。`}
+                      confirmLabel="确认移除"
+                    />
                   ) : null}
                 </li>
               )

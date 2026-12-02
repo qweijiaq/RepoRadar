@@ -1,7 +1,7 @@
 'use client'
 
-import Link from 'next/link'
 import { useEffect, useState } from 'react'
+import { NavLink } from '@/components/NavLink'
 
 interface JobSummary {
   id: number
@@ -9,34 +9,46 @@ interface JobSummary {
   title: string
 }
 
+const BASE_INTERVAL = 5000
+const MAX_INTERVAL = 60000
+
 export function JobsIndicator({ compact = false }: { compact?: boolean }) {
   const [jobs, setJobs] = useState<JobSummary[]>([])
 
   useEffect(() => {
     let cancelled = false
+    let timer = 0
+    let delay = BASE_INTERVAL
 
     async function load() {
       if (document.visibilityState !== 'visible') return
       try {
         const response = await fetch('/api/jobs', { cache: 'no-store' })
-        if (!response.ok) return
+        if (!response.ok) throw new Error(`jobs poll failed: ${response.status}`)
         const data = (await response.json()) as { jobs?: JobSummary[] }
-        if (!cancelled) setJobs(data.jobs ?? [])
+        if (cancelled) return
+        setJobs(data.jobs ?? [])
+        delay = BASE_INTERVAL
       } catch {
-        // 轮询失败不打断页面
+        if (cancelled) return
+        setJobs([])
+        delay = Math.min(delay * 2, MAX_INTERVAL)
       }
+      if (!cancelled) timer = window.setTimeout(() => void load(), delay)
     }
 
     function onVisibilityChange(): void {
-      if (document.visibilityState === 'visible') void load()
+      if (document.visibilityState !== 'visible') return
+      window.clearTimeout(timer)
+      delay = BASE_INTERVAL
+      void load()
     }
 
     void load()
-    const timer = window.setInterval(() => void load(), 3000)
     document.addEventListener('visibilitychange', onVisibilityChange)
     return () => {
       cancelled = true
-      window.clearInterval(timer)
+      window.clearTimeout(timer)
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [])
@@ -44,9 +56,11 @@ export function JobsIndicator({ compact = false }: { compact?: boolean }) {
   const active = jobs.filter((job) => job.status === 'queued' || job.status === 'running').length
 
   return (
-    <Link
-      className={compact ? 'icon-button job-indicator compact' : 'nav-link job-indicator'}
+    <NavLink
       href="/tasks"
+      className={
+        compact ? 'icon-button job-indicator compact nav-link' : 'nav-link job-indicator'
+      }
       aria-label={`后台任务${active > 0 ? `，${active} 个运行中` : ''}`}
       title="后台任务"
     >
@@ -66,6 +80,6 @@ export function JobsIndicator({ compact = false }: { compact?: boolean }) {
         '任务'
       )}
       {active > 0 ? <span className="nav-badge">{active}</span> : null}
-    </Link>
+    </NavLink>
   )
 }
