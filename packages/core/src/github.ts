@@ -382,6 +382,35 @@ export async function fetchRepoManifests(
   return files
 }
 
+export async function fetchStargazers(
+  token: string | null,
+  fullName: string,
+  sampleLimit = 500,
+): Promise<{ login: string; starredAt: string | null }[]> {
+  const limit = Math.max(0, Math.floor(sampleLimit))
+  const maxPages = Math.ceil(limit / 100)
+  const out: { login: string; starredAt: string | null }[] = []
+  for (let page = 1; page <= maxPages; page++) {
+    const response = await ghFetch(
+      `${githubApiBase()}/repos/${fullName}/stargazers?per_page=100&page=${page}`,
+      githubHeaders(token ?? undefined, 'application/vnd.github.star+json'),
+      10_000,
+    )
+    if (!response.ok) throw await ghError(response)
+    const items = (await response.json()) as unknown
+    const entries = Array.isArray(items) ? items : []
+    for (const entry of entries) {
+      const item = entry as { starred_at?: string | null; user?: { login?: string } }
+      const login = item.user?.login ?? (entry as { login?: string }).login
+      if (!login) continue
+      out.push({ login, starredAt: item.starred_at ?? null })
+      if (out.length >= limit) return out
+    }
+    if (entries.length < 100) break
+  }
+  return out
+}
+
 /**
  * 读取 OAuth token 实际授予的 scope（GitHub 在响应头 x-oauth-scopes 返回）。
  * 细粒度 token 可能没有该响应头，此时返回 null，调用方应按未知处理。

@@ -1,6 +1,7 @@
 export * from './account.js'
 export * from './admin-users.js'
 export * from './activity.js'
+export * from './co-star.js'
 export * from './collections.js'
 export * from './comparison.js'
 export * from './config.js'
