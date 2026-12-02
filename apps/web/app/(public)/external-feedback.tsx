@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { GITHUB_URL } from './site-content'
 
 type FeedbackStatus =
   | 'new'
@@ -116,6 +117,11 @@ export function ExternalFeedback({
 
   useEffect(() => {
     if (!visible) return
+    if (!apiUrl.trim()) {
+      setError('FEEDBACK_DESK_URL 未配置')
+      setLoading(false)
+      return
+    }
     let cancelled = false
     const controller = new AbortController()
 
@@ -168,10 +174,14 @@ export function ExternalFeedback({
   if (error || !data) {
     return (
       <div className="ef">
-        <div className="ef-error">
-          <p>{error ?? '留言台没有返回数据。'}</p>
-          <a className="btn small" href={boardUrl} target="_blank" rel="noreferrer">
-            直接打开留言台 ↗
+        <div className="ef-empty">
+          <p>Feedback Desk 留言台暂时不可用，可能是服务没有启动或地址未配置。</p>
+          <p className="muted small">
+            你可以先到项目的 GitHub 仓库提交 issue；留言台恢复后，
+            这里会自动显示建议、维护者回复和公开路线图。
+          </p>
+          <a className="btn small" href={GITHUB_URL} target="_blank" rel="noreferrer">
+            打开 GitHub 仓库 ↗
           </a>
         </div>
       </div>

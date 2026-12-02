@@ -1,6 +1,10 @@
+'use client'
+
 import Link from 'next/link'
+import { useState, useTransition } from 'react'
 import type { EnrichedRepoRecord, PersonalizedScoreBreakdown } from '@repo-radar/core'
 import { submitFeedbackAction } from '@/app/actions'
+import { QueryToast } from '@/components/ui/QueryToast'
 
 interface RepoCardProps {
   repo: EnrichedRepoRecord & { score?: number }
@@ -21,6 +25,22 @@ function signedPercent(value: number): string {
 
 export function RepoCard({ repo, showScore = false, breakdown, feedback, starred = false }: RepoCardProps) {
   const summary = repo.summary || repo.description || '暂无简介'
+  const [isPending, startTransition] = useTransition()
+  const [failed, setFailed] = useState(false)
+
+  function sendFeedback(kind: 'save' | 'hide') {
+    setFailed(false)
+    const data = new FormData()
+    data.set('repo', repo.fullName)
+    data.set('kind', kind)
+    startTransition(async () => {
+      try {
+        await submitFeedbackAction(data)
+      } catch {
+        setFailed(true)
+      }
+    })
+  }
 
   return (
     <article className="repo-card">
@@ -84,21 +104,28 @@ export function RepoCard({ repo, showScore = false, breakdown, feedback, starred
       ) : null}
 
       <div className="repo-actions">
-        <form action={submitFeedbackAction}>
-          <input type="hidden" name="repo" value={repo.fullName} />
-          <input type="hidden" name="kind" value="save" />
-          <button type="submit" className={feedback === 'save' ? 'pill active' : 'pill'}>
-            {feedback === 'save' ? '已收藏' : '收藏'}
-          </button>
-        </form>
-        <form action={submitFeedbackAction}>
-          <input type="hidden" name="repo" value={repo.fullName} />
-          <input type="hidden" name="kind" value="hide" />
-          <button type="submit" className="pill">
-            不感兴趣
-          </button>
-        </form>
+        <button
+          type="button"
+          className={feedback === 'save' ? 'pill active' : 'pill'}
+          disabled={isPending}
+          onClick={() => sendFeedback('save')}
+        >
+          {isPending ? '正在提交…' : feedback === 'save' ? '已收藏' : '收藏'}
+        </button>
+        <button
+          type="button"
+          className="pill"
+          disabled={isPending}
+          onClick={() => sendFeedback('hide')}
+        >
+          {isPending ? '正在提交…' : '不感兴趣'}
+        </button>
         {starred ? <span className="pill static">已 star</span> : null}
+        <QueryToast
+          code={failed ? 'feedback' : undefined}
+          paramKey="feedback"
+          messages={{ feedback: '操作失败，请稍后重试。' }}
+        />
       </div>
     </article>
   )

@@ -51,6 +51,7 @@ import { auth } from '@/auth'
 import { signInGithubAction } from '@/app/actions'
 import { enqueueDiscoveryAction } from '@/app/(app)/jobs/enqueue'
 import { RepoCard } from '@/components/RepoCard'
+import { QueryToast } from '@/components/ui/QueryToast'
 import { isAdminUser } from '@/lib/admin'
 import { CollectionsView } from '@/app/(app)/collections/collections-view'
 import { resolveGithubToken, sessionUser } from '@/lib/session'
@@ -84,6 +85,8 @@ interface FeedPageProps {
     language?: string
     q?: string
     limit?: string
+    err?: string
+    marked?: string
   }>
 }
 
@@ -592,6 +595,13 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
           )}
         </div>
       </section>
+
+      <QueryToast
+        code={params.err}
+        paramKey="err"
+        messages={{ invalid: '这条内容已失效，请刷新后重试。' }}
+      />
+      {params.marked === '1' ? <div className="notice success">已标记完成。</div> : null}
 
       {showOnboarding ? (
         <section className="onboarding-panel">

@@ -11,6 +11,7 @@ import {
 import { auth } from '@/auth'
 import { trackAiUsage } from '@/lib/ai-usage'
 import { rateLimit } from '@/lib/rate-limit'
+import { assertWritable, readonlySourcePath } from '@/lib/readonly'
 import { sessionUser } from '@/lib/session'
 
 export const dynamic = 'force-dynamic'
@@ -38,6 +39,7 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
   let error: string | null = null
 
   if (query) {
+    assertWritable(currentUser.login, await readonlySourcePath())
     const llm = loadConfig().llm ?? (await loadStoredLlmConfig(pool))
     if (!llm) {
       error = '还没有配置 AI 模型，请先到设置页配置后再搜索。'

@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { countActiveJobs, listJobs, recoverStaleJobs, type JobKind, type JobStatus, getPool } from '@repo-radar/core'
+import { countActiveJobs, listJobs, type JobKind, type JobStatus, getPool } from '@repo-radar/core'
 import { auth } from '@/auth'
 import { sessionUser } from '@/lib/session'
 import { JobAutoRefresh } from './auto-refresh'
@@ -64,7 +64,6 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
   const currentUser = sessionUser(session)
   if (!currentUser) redirect('/login')
 
-  await recoverStaleJobs(getPool())
   const requestedStatus = params.status as JobStatus | undefined
   const status = requestedStatus && STATUS_FILTERS.some((item) => item.value === requestedStatus)
     ? requestedStatus
