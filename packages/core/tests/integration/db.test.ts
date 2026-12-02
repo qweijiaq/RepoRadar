@@ -67,6 +67,7 @@ describe.skipIf(!hasTestDatabase)('database integration', () => {
       '0029_job_dedupe_index',
       '0030_system_user',
       '0031_discovery_expansion',
+      '0032_manifest_status_check',
     ])
   })
 
@@ -81,6 +82,22 @@ describe.skipIf(!hasTestDatabase)('database integration', () => {
       `SELECT 1 FROM pg_indexes WHERE schemaname = current_schema() AND indexname = 'repo_manifests_deps_gin'`,
     )
     expect(idx.rowCount).toBe(1)
+  })
+
+  it('0032 给 repo_manifests.status 加 CHECK 约束，拒绝非法状态', async () => {
+    if (!pool) throw new Error('pool 未初始化')
+    await expect(
+      pool.query(
+        `INSERT INTO repo_manifests (repo_full_name, content_hash, deps, status)
+         VALUES ('acme/bad', 'h1', '{}', 'typo')`,
+      ),
+    ).rejects.toThrow(/repo_manifests_status_check/)
+    await expect(
+      pool.query(
+        `INSERT INTO repo_manifests (repo_full_name, content_hash, deps, status)
+         VALUES ('acme/ok', 'h1', '{}', 'no-manifest')`,
+      ),
+    ).resolves.toBeDefined()
   })
 
   it('最早真实用户兜底不被系统账号 seed 抢占', async () => {
