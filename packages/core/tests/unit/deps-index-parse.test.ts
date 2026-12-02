@@ -23,6 +23,31 @@ describe('normalizeManifestDeps', () => {
     expect(normalizeManifestDeps([{ name: 'package.json', content: '{oops' }])).toEqual([])
   })
 
+  it('同生态多文件合并去重', () => {
+    const deps = normalizeManifestDeps([
+      {
+        name: 'package.json',
+        content: JSON.stringify({ dependencies: { react: '^18.0.0', zod: '^3.0.0' } }),
+      },
+      { name: 'package.json', content: JSON.stringify({ dependencies: { react: '^19.0.0' } }) },
+      { name: 'go.mod', content: 'module x\nrequire (\n  github.com/gin-gonic/gin v1.9.0\n)\n' },
+      { name: 'go.mod', content: 'module y\nrequire github.com/gin-gonic/gin v1.10.0\n' },
+    ])
+    expect(deps).toEqual(['go:github.com/gin-gonic/gin', 'npm:react', 'npm:zod'])
+  })
+
+  it('输出已排序', () => {
+    const deps = normalizeManifestDeps([
+      {
+        name: 'package.json',
+        content: JSON.stringify({ dependencies: { zod: '^3.0.0', react: '^18.0.0' } }),
+      },
+      { name: 'pyproject.toml', content: '[project]\ndependencies = ["requests>=2", "attrs"]\n' },
+    ])
+    expect(deps).toEqual([...deps].sort())
+    expect(deps).toEqual(['npm:react', 'npm:zod', 'pypi:attrs', 'pypi:requests'])
+  })
+
   it('go.mod 与 Cargo.toml 归一化', () => {
     const deps = normalizeManifestDeps([
       { name: 'go.mod', content: 'module x\nrequire (\n  github.com/gin-gonic/gin v1.9.0\n)\n' },
