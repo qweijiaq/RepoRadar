@@ -161,7 +161,7 @@ describe.skipIf(!hasTestDatabase)('job queue integration', () => {
   it('心跳超时且还能重试的任务被置回 queued，耗尽后才置 failed', async () => {
     if (!pool) throw new Error('pool 未初始化')
     const jobId = await createJob(pool, { userId, kind: 'patch', title: '验证补丁', payload: {} })
-    const started = await markJobRunning(pool, jobId)
+    await markJobRunning(pool, jobId)
     await pool.query(
       `UPDATE ai_jobs SET heartbeat_at = now() - INTERVAL '16 minutes' WHERE id = $1`,
       [jobId],

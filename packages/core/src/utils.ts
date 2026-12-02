@@ -2,7 +2,11 @@ const INTERNAL_REDIRECT_BASE = 'http://internal.radar'
 
 export function safeInternalRedirect(target: string, fallback: string): string {
   if (!target.startsWith('/')) return fallback
-  if (/[\\\u0000-\u0020\u007f-\u009f]/.test(target)) return fallback
+  if (target.includes('\\')) return fallback
+  for (const ch of target) {
+    const code = ch.codePointAt(0)!
+    if (code <= 0x20 || (code >= 0x7f && code <= 0x9f)) return fallback
+  }
   let parsed: URL
   try {
     parsed = new URL(target, INTERNAL_REDIRECT_BASE)

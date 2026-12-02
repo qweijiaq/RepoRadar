@@ -9,6 +9,7 @@ import {
   claimAlert,
   claimJob,
   createPool,
+  earliestRealUserId,
   enqueueDelivery,
   enqueueWeeklyDigest,
   evaluateAlerts,
@@ -47,6 +48,7 @@ import {
   runRetentionIfDue,
   saveReleaseEvent,
   setSymbolSplitter,
+  SYSTEM_LOGIN,
   syncRepoActivity,
   withLlmUsage,
 } from '@repo-radar/core'
@@ -471,16 +473,14 @@ async function scheduledStaleRecovery(): Promise<void> {
   if (recovered > 0) console.log(`[worker] stale jobs recovered: ${recovered}`)
 }
 
-const SYSTEM_USER_LOGIN = 'radar-system'
-
 async function periodicAiOwnerId(): Promise<number> {
   const system = await pool.query<{ id: string }>('SELECT id FROM users WHERE login = $1', [
-    SYSTEM_USER_LOGIN,
+    SYSTEM_LOGIN,
   ])
   const systemId = Number(system.rows[0]?.id ?? 0)
   if (systemId) return systemId
-  const owner = await pool.query<{ id: string }>('SELECT id FROM users ORDER BY id LIMIT 1')
-  return Number(owner.rows[0]?.id ?? 0)
+  const owner = await earliestRealUserId(pool)
+  return Number(owner ?? 0)
 }
 
 async function accountPeriodicAi<T>(kind: string, fn: () => Promise<T>): Promise<T> {

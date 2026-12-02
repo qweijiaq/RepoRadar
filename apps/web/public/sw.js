@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'radar-v3'
+const CACHE_VERSION = 'radar-v4'
 const STATIC_CACHE = `${CACHE_VERSION}-static`
 const OFFLINE_URL = '/offline.html'
 const PRECACHE = [OFFLINE_URL, '/offline.css', '/icon.svg']

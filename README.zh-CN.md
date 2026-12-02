@@ -171,7 +171,7 @@ CONFIRM=YES bash scripts/db-restore.sh backups/xxx.dump
 - 项目仍在早期，接口、报告格式和页面会继续调整；欢迎提 Issue，但不建议直接用于关键生产流程。
 - 仅支持自托管，不提供官方在线账号服务；可以另开一个 `RADAR_PROMO_MODE=1` 的只读演示站做推广。完整使用请自己部署，或先看上面的截图。只读分享快照 `/radar/[token]` 已可用。
 - AI 功能需要自己配置模型 Key，会消耗 token；不配模型时只能使用采集、列表和基础雷达。
-- 沙箱验证会执行仓库里的构建脚本，属于不可信代码；生产环境请把 worker 隔离部署，不要和数据库共用主机。
+- 沙箱验证会执行仓库里的构建脚本，属于不可信代码；生产环境请把 worker 隔离部署，不要和数据库共用主机。另注意默认 Compose 会把 `docker.sock` 挂进 worker，风险等同宿主机 root，边界与缓解见 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) 的安全告警。
 - 删除仓库需要单独授权 `delete_repo`；RepoRadar 不会自动删除任何仓库。
 - GitHub Search API 有速率限制，候选池需要几天积累才能形成稳定的趋势信号。
 - 它不会自动提交、推送或创建 PR；补丁和接入方案都需要人工审阅。

@@ -164,7 +164,7 @@ CONFIRM=YES bash scripts/db-restore.sh backups/xxx.dump
 - Early-stage project: interfaces and report formats will change.
 - Self-hosted only: there is no official hosted account service. You can run a read-only promotion site with `RADAR_PROMO_MODE=1`; for real use, deploy your own full instance.
 - AI features need your own model key and consume tokens.
-- Sandbox verification executes untrusted build scripts; isolate the worker in production.
+- Sandbox verification executes untrusted build scripts; isolate the worker in production. Note that the default Compose setup mounts `docker.sock` into the worker, which is effectively root on the host — see the security notes in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 - Deleting repositories requires the separate `delete_repo` scope; RepoRadar never deletes anything automatically.
 - GitHub Search API rate limits mean trend signals need a few days of collection.
 - It does not auto-commit, push or open pull requests; patches and integration briefs need human review.

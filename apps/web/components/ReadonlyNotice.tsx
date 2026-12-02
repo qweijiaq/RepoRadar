@@ -5,9 +5,14 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 
 function safeFrom(raw: string | null): string | null {
   if (!raw) return null
-  return raw.startsWith('/') && !raw.startsWith('//') && !/[\\\s\x00-\x1f]/.test(raw)
-    ? raw
-    : null
+  // 拒绝 HTML 实体形态的制表/换行，不依赖「React 属性不解实体、SSR 不可见」的隐含前提
+  if (/&(?:tab|newline);|&#x0*9;|&#0*9;|&#x0*a;|&#0*10;/i.test(raw)) return null
+  if (!raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return null
+  for (const ch of raw) {
+    const code = ch.codePointAt(0)!
+    if (code <= 0x20 || (code >= 0x7f && code <= 0x9f)) return null
+  }
+  return raw
 }
 
 export function ReadonlyNotice() {
