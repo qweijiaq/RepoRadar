@@ -23,6 +23,7 @@ import {
   listPendingDeliveries,
   listReleaseWatchRepos,
   listReposNeedingManifestIndex,
+  listReposNeedingSamples,
   listUsersNeedingFeedSnapshot,
   listUserGithubTokens,
   listUsersWithProfiles,
@@ -429,6 +430,42 @@ async function scheduledDepsIndex(): Promise<void> {
   }
 }
 
+const STAR_SAMPLE_INTERVAL = 10 * 60 * 1000
+const STAR_SAMPLE_BATCH = 5
+let lastStarSampleAt = 0
+
+async function scheduledStarSamples(): Promise<void> {
+  if (process.env.RADAR_CO_STAR !== '1') return
+  if (Date.now() - lastStarSampleAt < STAR_SAMPLE_INTERVAL) return
+  lastStarSampleAt = Date.now()
+  try {
+    const ownerId = await periodicAiOwnerId()
+    if (!ownerId) return
+    const targets = await listReposNeedingSamples(pool, { limit: 200 })
+    let queued = 0
+    for (const target of targets.slice(0, STAR_SAMPLE_BATCH)) {
+      if (stopping) break
+      try {
+        await createJob(pool, {
+          userId: ownerId,
+          kind: 'star-sample',
+          title: `Star 样本 ${target.fullName}`,
+          payload: {
+            repoFullName: target.fullName,
+            ownerUserId: target.ownerUserId,
+          } as JobPayload,
+        })
+        queued += 1
+      } catch (error) {
+        if ((error as { code?: string }).code !== '23505') throw error
+      }
+    }
+    if (queued > 0) console.log(`[worker] star samples queued: ${queued}`)
+  } catch (error) {
+    console.error('[worker] star sample scheduling failed:', error)
+  }
+}
+
 async function scheduledIntegrationImpacts(): Promise<void> {
   if (Date.now() - lastImpactCheckAt < IMPACT_INTERVAL) return
   lastImpactCheckAt = Date.now()
@@ -590,6 +627,7 @@ async function loop(): Promise<void> {
       await scheduledFeedSnapshots()
       await scheduledIntegrationImpacts()
       await scheduledDepsIndex()
+      await scheduledStarSamples()
       await scheduledTrendBrief()
       await scheduledDailySnapshots()
       await scheduledAlerts()

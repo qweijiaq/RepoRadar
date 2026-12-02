@@ -68,6 +68,7 @@ import {
   saveIssuePlan,
   saveMaintainerReport,
   saveManifest,
+  sampleStargazers,
   savePatchDraft,
   saveRepoProfile,
   saveSimilarReport,
@@ -1091,6 +1092,44 @@ async function manifestIndexJob(
   }
 }
 
+async function starSampleJob(
+  pool: DbPool,
+  userId: number,
+  job: JobRecord,
+  progress: Progress,
+): Promise<JobResult> {
+  const config = loadConfig()
+  const repoFullName = job.payload.repoFullName?.trim()
+  if (!repoFullName) throw new Error('缺少仓库名')
+  const ownerUserId = job.payload.ownerUserId ?? null
+  let storedTokens: UserGithubToken[] | null = null
+  let token: string | null = null
+  if (ownerUserId) {
+    storedTokens = await listUserGithubTokens(pool)
+    token = storedTokens.find((entry) => entry.userId === ownerUserId)?.token ?? null
+  }
+  if (!token) token = decryptJobToken(job.payload.token) ?? config.githubToken ?? null
+  if (!token) {
+    storedTokens ??= await listUserGithubTokens(pool)
+    token = storedTokens.find((entry) => entry.userId === userId)?.token ?? storedTokens[0]?.token ?? null
+  }
+  await progress(`抓取 ${repoFullName} 的 star 样本…`)
+  const outcome = await sampleStargazers(pool, { fullName: repoFullName, token })
+  if (outcome.status === 'deferred') {
+    return { href: '/tasks', label: '预算用尽，明日继续' }
+  }
+  if (outcome.status === 'not-found') {
+    return { href: `/r/${repoFullName}`, label: '仓库不存在，已记终止态' }
+  }
+  if (outcome.status === 'empty') {
+    return { href: `/r/${repoFullName}`, label: '暂无可用 star 样本' }
+  }
+  return {
+    href: `/r/${repoFullName}`,
+    label: `已保存 ${outcome.saved} 个 star 样本`,
+  }
+}
+
 async function activityJob(pool: DbPool, userId: number, job: JobRecord, progress: Progress): Promise<JobResult> {
   const token = requireToken(job)
   await progress('检查仓库的 star / fork / Issue / PR 动态…')
@@ -1302,6 +1341,8 @@ export async function runJobHandler(
       return repoProfileJob(pool, userId, job, progress)
     case 'manifest-index':
       return manifestIndexJob(pool, userId, job, progress)
+    case 'star-sample':
+      return starSampleJob(pool, userId, job, progress)
     case 'patch':
       return patchJob(pool, userId, job, progress)
     case 'upgrade':

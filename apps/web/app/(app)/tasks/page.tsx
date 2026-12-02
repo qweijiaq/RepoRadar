@@ -27,6 +27,7 @@ const KIND_LABEL: Record<JobKind, string> = {
   'swap-trial': '换库预演',
   'repo-profile': '功能画像',
   'manifest-index': '依赖索引',
+  'star-sample': 'Star 样本',
 }
 
 const STATUS_LABEL: Record<JobStatus, string> = {

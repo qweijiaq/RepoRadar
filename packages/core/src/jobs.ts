@@ -19,6 +19,7 @@ export type JobKind =
   | 'swap-trial'
   | 'repo-profile'
   | 'manifest-index'
+  | 'star-sample'
 
 export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
 

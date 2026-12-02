@@ -390,6 +390,7 @@ export async function fetchStargazers(
   const limit = Math.max(0, Math.floor(sampleLimit))
   const maxPages = Math.ceil(limit / 100)
   const out: { login: string; starredAt: string | null }[] = []
+  const seen = new Set<string>()
   for (let page = 1; page <= maxPages; page++) {
     const response = await ghFetch(
       `${githubApiBase()}/repos/${fullName}/stargazers?per_page=100&page=${page}`,
@@ -403,12 +404,36 @@ export async function fetchStargazers(
       const item = entry as { starred_at?: string | null; user?: { login?: string } }
       const login = item.user?.login ?? (entry as { login?: string }).login
       if (!login) continue
+      const key = login.toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
       out.push({ login, starredAt: item.starred_at ?? null })
       if (out.length >= limit) return out
     }
     if (entries.length < 100) break
   }
   return out
+}
+
+/**
+ * 读取 token 当前剩余的 core 配额（GET /rate_limit 不计入配额）。
+ * token 缺失或响应异常时返回 null，调用方按未知处理。
+ */
+export async function fetchRateLimitRemaining(token: string | null): Promise<number | null> {
+  try {
+    const response = await ghFetch(
+      `${githubApiBase()}/rate_limit`,
+      githubHeaders(token ?? undefined),
+      8000,
+      0,
+    )
+    if (!response.ok) return null
+    const data = (await response.json()) as { resources?: { core?: { remaining?: number } } }
+    const remaining = data.resources?.core?.remaining
+    return typeof remaining === 'number' && Number.isFinite(remaining) ? remaining : null
+  } catch {
+    return null
+  }
 }
 
 /**

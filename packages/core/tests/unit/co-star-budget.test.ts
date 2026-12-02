@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GithubRateLimitError, fetchStargazers } from '../../src/github.js'
-import { computeDailyBudget, trackBudget } from '../../src/co-star.js'
+import {
+  COSTAR_FALLBACK_QUOTA,
+  computeDailyBudget,
+  trackBudget,
+} from '../../src/co-star.js'
 
 function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -54,13 +58,29 @@ describe('fetchStargazers', () => {
   })
 
   it('respects the page cap derived from sampleLimit', async () => {
-    const fetchMock = vi.fn(async () => jsonResponse(starPage(100)))
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      const page = Number(new URL(String(input)).searchParams.get('page') ?? '1')
+      return jsonResponse(starPage(100, (page - 1) * 100))
+    })
     vi.stubGlobal('fetch', fetchMock)
 
     const stargazers = await fetchStargazers(null, 'acme/demo', 200)
 
     expect(stargazers).toHaveLength(200)
     expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('dedupes logins that repeat across pages', async () => {
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      const page = new URL(String(input)).searchParams.get('page') ?? '1'
+      return page === '1' ? jsonResponse(starPage(100)) : jsonResponse(starPage(100))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const stargazers = await fetchStargazers(null, 'acme/demo', 500)
+
+    expect(new Set(stargazers.map((item) => item.login)).size).toBe(stargazers.length)
+    expect(stargazers).toHaveLength(100)
   })
 
   it('records starredAt as null when the response has no starred_at field', async () => {
@@ -102,6 +122,16 @@ describe('computeDailyBudget', () => {
     expect(computeDailyBudget(4001)).toBe(1000)
     expect(computeDailyBudget(-500)).toBe(0)
     expect(computeDailyBudget(Number.NaN)).toBe(0)
+  })
+
+  it('keeps the fallback quota conservative so the daily budget cannot exceed it', () => {
+    expect(COSTAR_FALLBACK_QUOTA).toBe(200)
+    expect(computeDailyBudget(Math.min(3000, COSTAR_FALLBACK_QUOTA))).toBe(
+      computeDailyBudget(COSTAR_FALLBACK_QUOTA),
+    )
+    expect(computeDailyBudget(Math.min(3000, COSTAR_FALLBACK_QUOTA))).toBeLessThan(
+      computeDailyBudget(3000),
+    )
   })
 })
 
