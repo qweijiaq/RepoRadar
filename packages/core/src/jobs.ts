@@ -44,6 +44,7 @@ export interface JobPayload {
   currentVersion?: string
   manifestPath?: string
   repoFullName?: string
+  ownerUserId?: number
 }
 
 export interface JobResult {

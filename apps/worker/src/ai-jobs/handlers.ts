@@ -85,6 +85,7 @@ import {
   type JobRecord,
   type JobResult,
   type LlmConfig,
+  type UserGithubToken,
 } from '@repo-radar/core'
 import {
   decryptJobToken,
@@ -1056,13 +1057,26 @@ async function manifestIndexJob(
   const config = loadConfig()
   const repoFullName = job.payload.repoFullName?.trim()
   if (!repoFullName) throw new Error('缺少仓库名')
-  let token = decryptJobToken(job.payload.token) ?? config.githubToken ?? null
+  const ownerUserId = job.payload.ownerUserId ?? null
+  let storedTokens: UserGithubToken[] | null = null
+  let token: string | null = null
+  if (ownerUserId) {
+    storedTokens = await listUserGithubTokens(pool)
+    token = storedTokens.find((entry) => entry.userId === ownerUserId)?.token ?? null
+  }
+  if (!token) token = decryptJobToken(job.payload.token) ?? config.githubToken ?? null
   if (!token) {
-    const stored = await listUserGithubTokens(pool)
-    token = stored.find((entry) => entry.userId === userId)?.token ?? stored[0]?.token ?? null
+    storedTokens ??= await listUserGithubTokens(pool)
+    token = storedTokens.find((entry) => entry.userId === userId)?.token ?? storedTokens[0]?.token ?? null
   }
   await progress('抓取项目清单…')
-  const files = await fetchRepoManifests(token, repoFullName)
+  let files: { name: string; content: string }[]
+  try {
+    files = await fetchRepoManifests(token, repoFullName)
+  } catch (error) {
+    await saveManifest(pool, repoFullName, [], '', 'failed')
+    throw error
+  }
   const deps = normalizeManifestDeps(files)
   await saveManifest(
     pool,

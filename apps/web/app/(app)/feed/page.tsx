@@ -5,6 +5,7 @@ import { after } from 'next/server'
 import {
   buildFeedbackContext,
   buildFeedOpportunities,
+  depsIndexEnabled,
   discoverHiddenGems,
   diversifyRanking,
   findEnrichedRepos,
@@ -22,6 +23,7 @@ import {
   listWatchIntents,
   listWatchMatches,
   loadConfig,
+  loadDependencyCandidates,
   loadFeedSnapshotPage,
   loadFeedback,
   loadRecentReleaseRepoNames,
@@ -30,6 +32,7 @@ import {
   loadStoredLlmConfig,
   loadSubscriptions,
   loadUserStars,
+  type DependencyCandidate,
   OPPORTUNITY_LABEL,
   RADAR_MODES,
   isGithubTokenInvalid,
@@ -326,6 +329,7 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
   let gems: HiddenGem[] = []
   let gemPoolSize = 0
   let strictFeedback = false
+  let dependencyCandidates: DependencyCandidate[] = []
 
   if (!isLibrary) {
     const [maintainer, integration, dismissals, statuses, outcomes, impressions] = await Promise.all([
@@ -375,6 +379,9 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
 
     const activeProjects = projects.filter((project) => project.active)
     persona = radarPersona(activeProjects)
+    if (projects.length > 0) {
+      dependencyCandidates = await loadDependencyCandidates(userId, pool).catch(() => [])
+    }
     const projectLanguages = unique(activeProjects.map((project) => project.language))
     const projectTopics = unique(activeProjects.flatMap((project) => project.topics))
     const profileLanguages = languageOptions
@@ -930,6 +937,56 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
                       生成接入建议
                     </Link>
                   </div>
+                </div>
+              )}
+            </section>
+          ) : null}
+
+          {depsIndexEnabled() && projects.length > 0 ? (
+            <section className="radar-section" id="radar-deps">
+              <div className="radar-section-head">
+                <div>
+                  <h2>依赖重合</h2>
+                  <p className="muted small">
+                    和你维护中的项目用了同一批库，可能直接接上现有技术栈。
+                  </p>
+                </div>
+                <div className="radar-section-actions">
+                  <span className="radar-count">{dependencyCandidates.length} 个候选</span>
+                </div>
+              </div>
+              {dependencyCandidates.length > 0 ? (
+                <div className="opportunity-grid">
+                  {dependencyCandidates.map((candidate) => (
+                    <article className="opportunity-card" key={candidate.repoFullName}>
+                      <div className="opportunity-head">
+                        <Link className="repo-name" href={`/r/${candidate.repoFullName}`}>
+                          {candidate.repoFullName}
+                        </Link>
+                        <span className="muted small">{candidate.overlap} / 你的依赖</span>
+                      </div>
+                      <div className="chips">
+                        <span className="chip used">依赖 {candidate.overlap} 个相同库</span>
+                        {candidate.shared.slice(0, 3).map((dep) => (
+                          <span className="chip subtle" key={dep}>
+                            {dep.split(':').slice(1).join(':') || dep}
+                          </span>
+                        ))}
+                      </div>
+                      <div className="opportunity-actions">
+                        <Link className="btn small" href={`/r/${candidate.repoFullName}`}>
+                          看项目
+                        </Link>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <div className="radar-empty">
+                  <p>依赖数据积累中。</p>
+                  <p className="small">
+                    后台正在为已收录项目补抓项目清单，积累到足够重合后会出现在这里。
+                  </p>
                 </div>
               )}
             </section>

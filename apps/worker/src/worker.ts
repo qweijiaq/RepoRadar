@@ -8,6 +8,7 @@ import {
   buildWeeklyDigest,
   claimAlert,
   claimJob,
+  createJob,
   createPool,
   earliestRealUserId,
   enqueueDelivery,
@@ -21,6 +22,7 @@ import {
   hasReleaseEvents,
   listPendingDeliveries,
   listReleaseWatchRepos,
+  listReposNeedingManifestIndex,
   listUsersNeedingFeedSnapshot,
   listUserGithubTokens,
   listUsersWithProfiles,
@@ -51,6 +53,7 @@ import {
   SYSTEM_LOGIN,
   syncRepoActivity,
   withLlmUsage,
+  type JobPayload,
 } from '@repo-radar/core'
 import { sendMail, sendPushToUser } from '@repo-radar/core'
 import { runClaimedJob } from './ai-jobs/runner.js'
@@ -390,6 +393,42 @@ async function scheduledTrendBrief(): Promise<void> {
   }
 }
 
+const DEPS_INDEX_INTERVAL = 10 * 60 * 1000
+const DEPS_INDEX_BATCH = 20
+let lastDepsIndexAt = 0
+
+async function scheduledDepsIndex(): Promise<void> {
+  if (process.env.RADAR_DEPS_INDEX === '0') return
+  if (Date.now() - lastDepsIndexAt < DEPS_INDEX_INTERVAL) return
+  lastDepsIndexAt = Date.now()
+  try {
+    const ownerId = await periodicAiOwnerId()
+    if (!ownerId) return
+    const targets = await listReposNeedingManifestIndex(pool, DEPS_INDEX_BATCH)
+    let queued = 0
+    for (const target of targets) {
+      if (stopping) break
+      try {
+        await createJob(pool, {
+          userId: ownerId,
+          kind: 'manifest-index',
+          title: `依赖索引 ${target.fullName}`,
+          payload: {
+            repoFullName: target.fullName,
+            ownerUserId: target.ownerUserId,
+          } as JobPayload,
+        })
+        queued += 1
+      } catch (error) {
+        if ((error as { code?: string }).code !== '23505') throw error
+      }
+    }
+    if (queued > 0) console.log(`[worker] manifest index queued: ${queued}`)
+  } catch (error) {
+    console.error('[worker] manifest index scheduling failed:', error)
+  }
+}
+
 async function scheduledIntegrationImpacts(): Promise<void> {
   if (Date.now() - lastImpactCheckAt < IMPACT_INTERVAL) return
   lastImpactCheckAt = Date.now()
@@ -550,6 +589,7 @@ async function loop(): Promise<void> {
       await scheduledRetention()
       await scheduledFeedSnapshots()
       await scheduledIntegrationImpacts()
+      await scheduledDepsIndex()
       await scheduledTrendBrief()
       await scheduledDailySnapshots()
       await scheduledAlerts()
