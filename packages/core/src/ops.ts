@@ -1,5 +1,5 @@
 import type { DbPool } from './db.js'
-import { findUserById } from './users.js'
+import { earliestRealUserId, findUserById, SYSTEM_LOGIN } from './users.js'
 import { resolveNotificationEmail } from './users.js'
 
 const CONFIG_KEY = 'ops.config'
@@ -154,7 +154,7 @@ export async function loadOpsMetrics(pool: DbPool): Promise<OpsMetrics> {
        FROM llm_usage WHERE created_at >= date_trunc('day', now())`,
     ),
     pool.query<{ bytes: string }>(`SELECT pg_database_size(current_database()) AS bytes`),
-    pool.query<{ count: string }>(`SELECT count(*) FROM users`),
+    pool.query<{ count: string }>(`SELECT count(*) FROM users WHERE login <> $1`, [SYSTEM_LOGIN]),
   ])
   const job = jobs.rows[0]
   const delivery = deliveries.rows[0]
@@ -320,12 +320,13 @@ export async function alertRecipients(pool: DbPool): Promise<string[]> {
     .split(/[,\s]+/)
     .map((login) => login.trim().replace(/^@/, '').toLowerCase())
     .filter(Boolean)
-  const rows = admins.length > 0
-    ? await pool.query<{ id: string }>(`SELECT id FROM users WHERE lower(login) = ANY($1::text[])`, [admins])
-    : await pool.query<{ id: string }>(`SELECT id FROM users ORDER BY id LIMIT 1`)
+  const ids = admins.length > 0
+    ? (await pool.query<{ id: string }>(`SELECT id FROM users WHERE lower(login) = ANY($1::text[])`, [admins]))
+        .rows.map((row) => row.id)
+    : [await earliestRealUserId(pool)].filter((id): id is string => id !== null)
   const emails: string[] = []
-  for (const row of rows.rows) {
-    const user = await findUserById(pool, Number(row.id))
+  for (const id of ids) {
+    const user = await findUserById(pool, Number(id))
     const email = resolveNotificationEmail(user)
     if (email) emails.push(email)
   }

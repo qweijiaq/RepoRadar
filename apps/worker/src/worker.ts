@@ -4,8 +4,10 @@ import {
   alertRecipients,
   checkIntegrationImpacts,
   buildTeamDigest,
+  buildTrendReport,
   buildWeeklyDigest,
   claimAlert,
+  claimJob,
   createPool,
   enqueueDelivery,
   enqueueWeeklyDigest,
@@ -17,7 +19,6 @@ import {
   hasAuthSecret,
   hasReleaseEvents,
   listPendingDeliveries,
-  listQueuedJobs,
   listReleaseWatchRepos,
   listUsersNeedingFeedSnapshot,
   listUserGithubTokens,
@@ -29,14 +30,14 @@ import {
   loadDiscoveryStatus,
   loadOpsConfig,
   loadStoredLlmConfig,
-  buildTrendReport,
   loadTrendReport,
-  persistDailyRanking,
-  recordDailySnapshots,
   logEvent,
   markDeliveryFailed,
   markDeliverySent,
   notifyReleaseSubscribers,
+  persistDailyRanking,
+  recordDailySnapshots,
+  recordLlmUsageRows,
   recoverStaleJobs,
   refreshFeedSnapshot,
   resolveBaseUrl,
@@ -47,9 +48,10 @@ import {
   saveReleaseEvent,
   setSymbolSplitter,
   syncRepoActivity,
+  withLlmUsage,
 } from '@repo-radar/core'
 import { sendMail, sendPushToUser } from '@repo-radar/core'
-import { executeJob } from './ai-jobs/runner.js'
+import { runClaimedJob } from './ai-jobs/runner.js'
 import { splitWithTreeSitter } from './code-symbols.js'
 
 try {
@@ -98,8 +100,9 @@ const DISCOVERY_LOCK_KEY = 728413
 const WORKER_CONCURRENCY = clampInt(process.env.RADAR_WORKER_CONCURRENCY, 2, 1, 8)
 const SHUTDOWN_GRACE_MS = clampInt(process.env.RADAR_WORKER_SHUTDOWN_GRACE_MS, 20_000, 0, 120_000)
 let lastDeliveryDrain = 0
+let lastStaleRecoveryCheck = 0
+const STALE_RECOVERY_INTERVAL = 5 * 60 * 1000
 const inFlight = new Set<Promise<void>>()
-const inFlightIds = new Set<number>()
 
 function clampInt(raw: string | undefined, fallback: number, min: number, max: number): number {
   const value = Number(raw)
@@ -271,17 +274,19 @@ async function runScheduledDiscovery(): Promise<void> {
       const token = stored[0]?.token ?? config.githubToken ?? null
       console.log(`[worker] discovery starting: ${topics.length} topics`)
       const enrichLimit = status.enrichedRepos < 100 ? 50 : 20
-      const run = await runDiscovery(pool, {
-        topics,
-        token,
-        llm,
-        pages: 1,
-        perPage: 30,
-        enrichLimit,
-        delayMs: 2200,
-        sort: 'updated',
-        freshDays: 120,
-      })
+      const run = await accountPeriodicAi('discover', () =>
+        runDiscovery(pool, {
+          topics,
+          token,
+          llm,
+          pages: 1,
+          perPage: 30,
+          enrichLimit,
+          delayMs: 2200,
+          sort: 'updated',
+          freshDays: 120,
+        }),
+      )
       console.log(`[worker] discovery inserted ${run.inserted}, enriched ${run.enriched}`)
       logEvent('info', 'discovery.auto', { inserted: run.inserted, enriched: run.enriched, topics })
     } catch (error) {
@@ -376,7 +381,7 @@ async function scheduledTrendBrief(): Promise<void> {
   const llm = loadConfig().llm ?? (await loadStoredLlmConfig(pool).catch(() => null))
   if (!llm) return
   try {
-    await buildTrendReport(pool, llm)
+    await accountPeriodicAi('trend-brief', () => buildTrendReport(pool, llm))
     console.log('[worker] 趋势简报已更新')
   } catch (error) {
     console.error('[worker] 趋势简报生成失败：', error)
@@ -446,20 +451,42 @@ async function scheduledAlerts(): Promise<void> {
 
 async function pumpJobs(): Promise<void> {
   while (!stopping && inFlight.size < WORKER_CONCURRENCY) {
-    const queued = await listQueuedJobs(pool, WORKER_CONCURRENCY * 2)
-    const next = queued.find((job) => !inFlightIds.has(job.id))
-    if (!next) break
-    inFlightIds.add(next.id)
-    const task = executeJob(pool, next.userId, next.id)
+    const job = await claimJob(pool)
+    if (!job) break
+    const task = runClaimedJob(pool, job)
       .catch((error) => {
-        console.error(`[worker] job #${next.id} crashed:`, error)
+        console.error(`[worker] job #${job.id} crashed:`, error)
       })
       .finally(() => {
         inFlight.delete(task)
-        inFlightIds.delete(next.id)
       })
     inFlight.add(task)
   }
+}
+
+async function scheduledStaleRecovery(): Promise<void> {
+  if (Date.now() - lastStaleRecoveryCheck < STALE_RECOVERY_INTERVAL) return
+  lastStaleRecoveryCheck = Date.now()
+  const recovered = await recoverStaleJobs(pool)
+  if (recovered > 0) console.log(`[worker] stale jobs recovered: ${recovered}`)
+}
+
+const SYSTEM_USER_LOGIN = 'radar-system'
+
+async function periodicAiOwnerId(): Promise<number> {
+  const system = await pool.query<{ id: string }>('SELECT id FROM users WHERE login = $1', [
+    SYSTEM_USER_LOGIN,
+  ])
+  const systemId = Number(system.rows[0]?.id ?? 0)
+  if (systemId) return systemId
+  const owner = await pool.query<{ id: string }>('SELECT id FROM users ORDER BY id LIMIT 1')
+  return Number(owner.rows[0]?.id ?? 0)
+}
+
+async function accountPeriodicAi<T>(kind: string, fn: () => Promise<T>): Promise<T> {
+  const ownerId = await periodicAiOwnerId()
+  if (!ownerId) return fn()
+  return withLlmUsage(fn, (usage) => recordLlmUsageRows(pool, ownerId, null, kind, usage))
 }
 
 async function drainDeliveries(): Promise<void> {
@@ -512,7 +539,7 @@ async function loop(): Promise<void> {
   console.log(`[worker] started ${workerId}`)
   while (!stopping) {
     try {
-      await recoverStaleJobs(pool)
+      await scheduledStaleRecovery()
       await pumpJobs()
       await drainDeliveries()
       await scheduledActivity()

@@ -1,4 +1,4 @@
-import { getPool } from '@repo-radar/core'
+import { earliestRealUserId, getPool } from '@repo-radar/core'
 import { redirect } from 'next/navigation'
 import { auth } from '@/auth'
 import { isDemoLogin } from './readonly'
@@ -22,8 +22,7 @@ export async function isAdminUser(user: SessionUser | null): Promise<boolean> {
   const configured = adminLogins()
   if (configured.length > 0) return configured.includes(user.login.toLowerCase())
   try {
-    const { rows } = await getPool().query<{ id: string }>(`SELECT id FROM users ORDER BY id LIMIT 1`)
-    return rows[0]?.id === user.id
+    return (await earliestRealUserId(getPool())) === user.id
   } catch {
     return false
   }

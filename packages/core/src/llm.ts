@@ -15,6 +15,13 @@ export interface ChatOptions {
   maxTokens?: number
   /** 要求 OpenAI 兼容接口返回 JSON 对象；不支持时会自动降级重试 */
   jsonMode?: boolean
+  /** 外部取消信号，与默认 60 秒超时合并生效 */
+  signal?: AbortSignal
+}
+
+function callSignal(signal?: AbortSignal): AbortSignal {
+  const timeout = AbortSignal.timeout(60_000)
+  return signal ? AbortSignal.any([signal, timeout]) : timeout
 }
 
 export async function chatCompletion(
@@ -48,7 +55,7 @@ async function openAiChatCompletion(
       ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
       ...(options.jsonMode && useJsonMode ? { response_format: { type: 'json_object' } } : {}),
     }),
-    signal: AbortSignal.timeout(60_000),
+    signal: callSignal(options.signal),
   })
   if (!response.ok) {
     const detail = (await response.text()).slice(0, 500)
@@ -109,7 +116,7 @@ async function anthropicChatCompletion(
         .filter((message) => message.role !== 'system')
         .map((message) => ({ role: message.role, content: message.content })),
     }),
-    signal: AbortSignal.timeout(60_000),
+    signal: callSignal(options.signal),
   })
   if (!response.ok) {
     throw new Error(`LLM API ${response.status}: ${(await response.text()).slice(0, 300)}`)

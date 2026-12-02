@@ -1,4 +1,5 @@
 import type { DbPool } from './db.js'
+import { SYSTEM_LOGIN } from './users.js'
 
 /**
  * 管理员用的用户概览：注册时间、画像规模、任务与近 30 天 token 用量。
@@ -67,9 +68,10 @@ export async function listAdminUserOverview(
           WHERE l.user_id = u.id AND l.created_at > now() - interval '30 days') AS tokens_30d,
        (SELECT max(j.created_at) FROM ai_jobs j WHERE j.user_id = u.id) AS last_job_at
      FROM users u
+     WHERE u.login <> $2
      ORDER BY u.id
      LIMIT $1`,
-    [Math.max(1, Math.min(1000, limit))],
+    [Math.max(1, Math.min(1000, limit)), SYSTEM_LOGIN],
   )
   return rows.map((row) => ({
     id: Number(row.id),

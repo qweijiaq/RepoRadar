@@ -163,6 +163,8 @@ export interface EnsureUserInput {
   email?: string | null
 }
 
+export const SYSTEM_LOGIN = 'radar-system'
+
 export async function ensureUser(pool: DbPool, input: EnsureUserInput): Promise<number> {
   const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO users (login, github_id, name, email, avatar_url)
@@ -196,6 +198,14 @@ export async function findUserByLogin(pool: DbPool, login: string): Promise<User
 export async function listUsersWithProfiles(pool: DbPool): Promise<UserRecord[]> {
   const { rows } = await pool.query<UserRow>(`SELECT * FROM users WHERE profile IS NOT NULL ORDER BY id`)
   return rows.map(mapUser)
+}
+
+export async function earliestRealUserId(pool: DbPool): Promise<string | null> {
+  const { rows } = await pool.query<{ id: string }>(
+    `SELECT id FROM users WHERE login <> $1 ORDER BY id LIMIT 1`,
+    [SYSTEM_LOGIN],
+  )
+  return rows[0]?.id ?? null
 }
 
 export async function dismissOnboarding(pool: DbPool, userId: number): Promise<void> {

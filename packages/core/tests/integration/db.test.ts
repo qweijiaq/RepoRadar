@@ -14,6 +14,7 @@ import {
   type DbPool,
 } from '../../src/db.js'
 import { createTestPool, dropTestDatabase, embedding, hasTestDatabase, repoInput, truncateAll } from './setup.js'
+import { ensureUser, earliestRealUserId, SYSTEM_LOGIN } from '../../src/users.js'
 
 describe.skipIf(!hasTestDatabase)('database integration', () => {
   let pool: DbPool | undefined
@@ -63,7 +64,31 @@ describe.skipIf(!hasTestDatabase)('database integration', () => {
       '0024_feed_snapshot_version',
       '0025_team_digest',
       '0028_drop_site_community',
+      '0029_job_dedupe_index',
+      '0030_system_user',
     ])
+  })
+
+  it('最早真实用户兜底不被系统账号 seed 抢占', async () => {
+    if (!pool) throw new Error('pool 未初始化')
+    await pool.query(`INSERT INTO users (login) VALUES ($1)`, [SYSTEM_LOGIN])
+    const alice = await ensureUser(pool, {
+      login: 'alice',
+      githubId: 9001,
+      displayName: 'Alice',
+      avatarUrl: null,
+    })
+    expect(await earliestRealUserId(pool)).toBe(String(alice))
+
+    const aliceOnly = await pool.query<{ id: string; login: string }>(
+      `SELECT id, login FROM users WHERE id = $1`,
+      [alice],
+    )
+    expect(aliceOnly.rows[0]?.login).toBe('alice')
+
+    await pool.query(`DELETE FROM users WHERE login = $1`, [SYSTEM_LOGIN])
+    await pool.query(`DELETE FROM users`)
+    expect(await earliestRealUserId(pool)).toBeNull()
   })
 
   it('upsertRepo 在仓库改名后按 githubId 原地更新', async () => {

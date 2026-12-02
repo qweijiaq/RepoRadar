@@ -78,6 +78,7 @@ import {
   loadProjectContext,
   sendMail,
   safeInternalRedirect,
+  SYSTEM_LOGIN,
 } from '@repo-radar/core'
 import { revalidatePath } from 'next/cache'
 import { headers } from 'next/headers'
@@ -981,7 +982,8 @@ export async function deleteAccountAction(formData: FormData): Promise<void> {
   // 这里要求先显式配置 ADMIN_LOGINS 再删除。
   if (admins.length === 0 && (await isAdminUser(currentUser))) {
     const { rows } = await getPool().query<{ count: string }>(
-      'SELECT count(*)::text AS count FROM users',
+      'SELECT count(*)::text AS count FROM users WHERE login <> $1',
+      [SYSTEM_LOGIN],
     )
     if (Number(rows[0]?.count ?? 0) > 1) redirect('/settings?account=last-admin')
   }

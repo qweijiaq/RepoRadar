@@ -44,6 +44,7 @@ import {
   generateSimilarReport,
   generateWatchMatches,
   GitHubApiError,
+  GithubRateLimitError,
   keywordCoverage,
   repoSimilarity,
   textSimilarity,
@@ -178,28 +179,53 @@ async function integrationJob(pool: DbPool, userId: number, job: JobRecord, prog
   let tokenInvalid = false
   if (token) {
     await progress('搜索可作为补充的候选…')
+    let fallbackTokens: string[] | null = null
+    const rotateToken = async (): Promise<string | null> => {
+      if (!fallbackTokens) {
+        const stored = await listUserGithubTokens(pool)
+        fallbackTokens = [...new Set(stored.map((entry) => entry.token))].filter(
+          (candidate) => candidate !== token,
+        )
+      }
+      const next = fallbackTokens.shift() ?? null
+      if (next) token = next
+      return next
+    }
+    const ingest = async (found: Awaited<ReturnType<typeof searchRepos>>): Promise<void> => {
+      for (const repo of found) {
+        if (projectNames.has(repo.fullName) || candidateMap.has(repo.fullName)) continue
+        await upsertRepo(pool, repo)
+        candidateMap.set(repo.fullName, {
+          repo: repo.fullName,
+          summary: repo.description ?? '',
+          language: repo.language,
+          topics: repo.topics,
+          stars: repo.stars,
+          verified: false,
+          reason: 'GitHub 搜索发现',
+          alreadyUsed: isDependencyUsed(repo.fullName, dependencies),
+        })
+        if (candidateMap.size >= 100) break
+      }
+    }
     for (const query of buildDiscoveryQueries(contexts)) {
       if (candidateMap.size >= 100) break
       try {
         const found = await searchRepos(query, { token, perPage: 20 })
-        for (const repo of found) {
-          if (projectNames.has(repo.fullName) || candidateMap.has(repo.fullName)) continue
-          await upsertRepo(pool, repo)
-          candidateMap.set(repo.fullName, {
-            repo: repo.fullName,
-            summary: repo.description ?? '',
-            language: repo.language,
-            topics: repo.topics,
-            stars: repo.stars,
-            verified: false,
-            reason: 'GitHub 搜索发现',
-            alreadyUsed: isDependencyUsed(repo.fullName, dependencies),
-          })
-          if (candidateMap.size >= 100) break
-        }
+        await ingest(found)
       } catch (error) {
-        if (error instanceof GitHubApiError && error.status === 401) tokenInvalid = true
-        console.error('[job:integration] 候选搜索失败：', error)
+        if (error instanceof GithubRateLimitError && (await rotateToken())) {
+          console.error('[job:integration] 触发 GitHub 速率限制，换下一个 token 重试')
+          try {
+            const found = await searchRepos(query, { token, perPage: 20 })
+            await ingest(found)
+          } catch (retryError) {
+            console.error('[job:integration] 换 token 后候选搜索仍失败：', retryError)
+          }
+        } else {
+          if (error instanceof GitHubApiError && error.status === 401) tokenInvalid = true
+          console.error('[job:integration] 候选搜索失败：', error)
+        }
       }
       await sleep(350)
     }
@@ -1189,8 +1215,14 @@ async function similarJob(pool: DbPool, userId: number, job: JobRecord, progress
   return { href, label: '查看相似项目对比' }
 }
 
-export async function runJobHandler(pool: DbPool, job: JobRecord, userId: number): Promise<JobResult> {
-  const progress: Progress = (message) => updateJobProgress(pool, job.id, message)
+export async function runJobHandler(
+  pool: DbPool,
+  job: JobRecord,
+  userId: number,
+  signal?: AbortSignal,
+): Promise<JobResult> {
+  const progress: Progress = (message) =>
+    signal?.aborted ? Promise.resolve() : updateJobProgress(pool, job.id, message)
   switch (job.kind) {
     case 'integration':
       return integrationJob(pool, userId, job, progress)
