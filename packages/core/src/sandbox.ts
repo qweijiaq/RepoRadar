@@ -2,6 +2,14 @@ import { spawn } from 'node:child_process'
 
 export const SANDBOX_UID = 1000
 export const SANDBOX_GID = 1000
+export const SANDBOX_MEMORY = '2g'
+export const SANDBOX_CPUS = '2'
+export const SANDBOX_PIDS_LIMIT = '512'
+
+function sandboxLimit(envName: string, fallback: string): string {
+  const value = process.env[envName]?.trim()
+  return value || fallback
+}
 
 function sandboxIdentity(): { uid: number; gid: number } {
   const uid = typeof process.getuid === 'function' ? process.getuid() : SANDBOX_UID
@@ -48,11 +56,11 @@ export function sandboxDockerArgs(options: SandboxCommandOptions): string[] {
     '--network',
     'bridge',
     '--memory',
-    '2g',
+    sandboxLimit('RADAR_SANDBOX_MEMORY', SANDBOX_MEMORY),
     '--cpus',
-    '2',
+    sandboxLimit('RADAR_SANDBOX_CPUS', SANDBOX_CPUS),
     '--pids-limit',
-    '512',
+    sandboxLimit('RADAR_SANDBOX_PIDS_LIMIT', SANDBOX_PIDS_LIMIT),
     '--cap-drop',
     'ALL',
     '--security-opt',

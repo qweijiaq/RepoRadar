@@ -25,8 +25,26 @@ export interface DependencyUpgradeResult {
   error?: string
 }
 
-const PACKAGE_PATTERN = /^(@[A-Za-z0-9._-]+\/)?[A-Za-z0-9._-]+$/
-const VERSION_PATTERN = /^[A-Za-z0-9._+~-]{1,40}$/
+const SAFE_PACKAGE_PATTERN = /^(@[A-Za-z0-9._-]+\/)?[A-Za-z0-9._-]+$/
+const SAFE_VERSION_PATTERN = /^[A-Za-z0-9.\-+~^><=*.]+$|^$/
+const MAX_PACKAGE_NAME_LENGTH = 100
+const MAX_VERSION_LENGTH = 64
+
+export function assertSafePackageName(name: string): void {
+  if (name.length > MAX_PACKAGE_NAME_LENGTH || !SAFE_PACKAGE_PATTERN.test(name)) {
+    throw new Error('包名不合法')
+  }
+}
+
+export function assertSafeVersion(version: string): void {
+  if (version.length > MAX_VERSION_LENGTH || !SAFE_VERSION_PATTERN.test(version)) {
+    throw new Error('版本号不合法')
+  }
+}
+
+export function shellQuote(value: string): string {
+  return `'${value.replace(/'/g, `'\\''`)}'`
+}
 
 function tail(text: string, maxChars = 6000): string {
   const trimmed = text.trim()
@@ -42,10 +60,10 @@ async function readPackageJson(workDir: string): Promise<PackageJsonShape | null
 }
 
 function nodeInstallCommand(files: string[], packageName: string, version: string): string {
-  const spec = `${packageName}@${version}`
-  if (files.includes('pnpm-lock.yaml')) return `corepack enable >/dev/null 2>&1 || true; pnpm add '${spec}'`
-  if (files.includes('yarn.lock')) return `corepack enable >/dev/null 2>&1 || true; yarn add '${spec}'`
-  return `npm install '${spec}' --no-audit --no-fund`
+  const spec = shellQuote(`${packageName}@${version}`)
+  if (files.includes('pnpm-lock.yaml')) return `corepack enable >/dev/null 2>&1 || true; pnpm add ${spec}`
+  if (files.includes('yarn.lock')) return `corepack enable >/dev/null 2>&1 || true; yarn add ${spec}`
+  return `npm install ${spec} --no-audit --no-fund`
 }
 
 function nodeBuildCommand(packageJson: PackageJsonShape | null): string | null {
@@ -77,11 +95,20 @@ async function updatePythonRequirements(workDir: string, packageName: string, ve
  * 不提交、不推送、不创建 PR；build/test 失败时仍返回补丁供人工审阅。
  */
 export async function runDependencyUpgrade(options: DependencyUpgradeOptions): Promise<DependencyUpgradeResult> {
-  if (!PACKAGE_PATTERN.test(options.packageName)) {
-    return { applied: false, buildStatus: 'error', commands: [], changedFiles: [], patch: '', logTail: '', error: '包名不合法' }
-  }
-  if (!VERSION_PATTERN.test(options.targetVersion)) {
-    return { applied: false, buildStatus: 'error', commands: [], changedFiles: [], patch: '', logTail: '', error: '版本号不合法' }
+  const rejected = (message: string): DependencyUpgradeResult => ({
+    applied: false,
+    buildStatus: 'error',
+    commands: [],
+    changedFiles: [],
+    patch: '',
+    logTail: '',
+    error: message,
+  })
+  try {
+    assertSafePackageName(options.packageName)
+    assertSafeVersion(options.targetVersion)
+  } catch (caught) {
+    return rejected(caught instanceof Error ? caught.message : String(caught))
   }
 
   const workDir = options.fromPath ?? (await mkdtemp(join(tmpdir(), 'repo-radar-upgrade-')))
@@ -106,6 +133,8 @@ export async function runDependencyUpgrade(options: DependencyUpgradeOptions): P
 
     let image: string | null = null
     let script = ''
+    assertSafePackageName(options.packageName)
+    assertSafeVersion(options.targetVersion)
 
     if (files.includes('package.json')) {
       image = 'node:22-alpine'
@@ -115,11 +144,11 @@ export async function runDependencyUpgrade(options: DependencyUpgradeOptions): P
       script = [install, build].filter(Boolean).join(' && ')
     } else if (files.includes('go.mod')) {
       image = 'golang:1.23-alpine'
-      script = `go get '${options.packageName}@${options.targetVersion}' && go mod tidy && go build ./...`
+      script = `go get ${shellQuote(`${options.packageName}@${options.targetVersion}`)} && go mod tidy && go build ./...`
       commands.push(`go get ${options.packageName}@${options.targetVersion}`, 'go mod tidy', 'go build ./...')
     } else if (files.includes('Cargo.toml')) {
       image = 'rust:1.83-alpine'
-      script = `cargo update -p '${options.packageName}' --precise '${options.targetVersion}' && cargo build --quiet`
+      script = `cargo update -p ${shellQuote(options.packageName)} --precise ${shellQuote(options.targetVersion)} && cargo build --quiet`
       commands.push(`cargo update -p ${options.packageName} --precise ${options.targetVersion}`, 'cargo build')
     } else if (files.includes('requirements.txt') || files.includes('requirements-dev.txt')) {
       const updated = await updatePythonRequirements(workDir, options.packageName, options.targetVersion)
