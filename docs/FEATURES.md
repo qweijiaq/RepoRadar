@@ -256,22 +256,32 @@ pnpm radar mcp        # stdio 传输
 }
 ```
 
-提供的工具：
+提供的工具（共 20 个，与 `apps/worker/src/mcp-server.ts` 注册一致）：
 
 | 工具 | 作用 |
 | --- | --- |
 | `search_repos` | 按关键词 / topic / 语言搜索已富化项目 |
 | `get_recommendations` | 基于画像、反馈和订阅返回个性化推荐 |
 | `get_digest` | 生成 Markdown 摘要 |
-| `get_repo` | 仓库摘要与最近一次验证结果 |
+| `get_recommendation_library` | 按库/条目汇总接入、关注、维护、对比、曝光的历史建议 |
+| `get_pending_work` | 返回未处理的接入建议、维护待办和关注命中 |
+| `get_repo` | 仓库摘要、评分与最近一次验证结果 |
 | `record_feedback` | 写入收藏 / 不感兴趣 |
 | `add_subscription` | 添加 topic / language / author / release 订阅 |
 | `list_rising` | 近 7 天增速最快的项目 |
 | `list_release_updates` | 关注仓库的最新 release |
-| `get_recommendation_library` | 按库/条目汇总历史建议 |
-| `get_pending_work` | 返回未处理的接入建议、维护待办和关注命中 |
+| `pick_library` | 给任务描述，返回最匹配的开源库候选（写代码前选依赖） |
+| `integration_preflight` | 查看最近一次沙箱试接入的补丁、构建状态和改动文件 |
+| `similar_diff` | 查看最近一次选型对比的能力矩阵和候选差异 |
+| `generate_integration_preflight` | 排队一次沙箱试接入，返回 jobId（需要 worker 在运行） |
+| `generate_comparison` | 排队一次选型对比，返回 jobId（需要 worker 在运行） |
+| `generate_swap_trial` | 排队一次换库预演，支持 mechanical / llm 模式（需要 worker 在运行） |
+| `get_trends` | 返回最近一次趋势简报，没有时返回数据版 |
+| `find_repos` | 自然语言意图搜索，返回关键词拆解和带解释的候选 |
+| `explain_repo` | 返回仓库的 AI 功能画像（定位/能力/适用/上手） |
+| `get_job_status` | 按 jobId 查询任务状态，完成后返回结果链接 |
 
-`RADAR_MCP_USER` 用于给没有显式传 `login` 的工具提供默认用户。
+`RADAR_MCP_USER` 用于给没有显式传 `login` 的工具提供默认用户。`generate_*` 三个工具还会检查用户已保存 GitHub token 和 AI/任务配额；`find_repos` 需要已配置模型。
 
 ## 摘要与订阅
 

@@ -114,7 +114,7 @@ export default async function WatchPage({ searchParams }: WatchPageProps) {
           </div>
         </form>
         <p className="muted small">
-          匹配会使用已收录的高质量候选池（按质量分取前 180 个），并在有 GitHub 授权时根据描述提取关键词现场搜索 GitHub，扩大候选范围。
+          匹配会使用已收录的高质量候选池（按质量分取前 140 个），并在有 GitHub 授权时根据描述提取关键词现场搜索 GitHub，扩大候选范围。
         </p>
       </section>
 

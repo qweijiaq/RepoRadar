@@ -7,6 +7,40 @@
 
 ### Added
 
+- Playwright e2e 新增写流程覆盖（`e2e/write-flows.spec.ts`）：feed 收藏 toggle、
+  设置页外观持久化、任务入队后状态在任务中心可见。
+
+### Changed
+
+- 文档与实现对齐：`.env.example` 补齐 `POSTGRES_PASSWORD`、`GITHUB_API_BASE`、
+  `AUTH_DEV_MODE`、`RADAR_MCP_USER`、`RADAR_USER_JOB_CONCURRENCY`、`DISCOVERY_AUTO` 与
+  GitHub OAuth 环境变量凭据（并注明 `POSTGRES_PASSWORD` 与 `DATABASE_URL` 必须联动的坑）；
+  关注代理页候选池文案修正为与代码一致的「前 140 个」。
+- `docs/FEATURES.md` MCP 工具清单补全为实际的 20 个；`docs/DEPLOYMENT.md` 新增安全告警节，
+  说明 worker 挂载 `docker.sock` 的宿主机 root 等价风险与沙箱 bridge 网络的边界。
+- 任务队列更健壮：多 worker 不再抢占同一任务，超死任务按心跳自动回收重试，短时间内的同类
+  重复任务自动去重；任务终态写入带运行凭据校验，迟到结果不会覆盖已回收任务。
+- GitHub 限流更容错：命中 secondary rate limit / `retry-after` 时退避重试并区分凭证错误，
+  采集时单个 topic 被限流不再中断整轮，换 token 重试路径打通。
+
+### Fixed
+
+- 沙箱执行依赖升级时严格校验包名与版本号并做 shell 转义，恶意仓库元数据无法再注入构建命令。
+- 登录后的重定向只接受站内路径，堵住 `//evil.example` 这类开放重定向；`/api/metrics` 的
+  令牌比对改为常数时间，减少计时侧信道。
+- 演示只读实例补齐写入口拦截（意图搜索等），不可写的页面不再产生用量记录；高延迟表单提交
+  增加防重复点击保护。
+- 导航与交互修复：命令面板补齐全量页面入口，「项目 / 报告」等顶栏高亮与实际路由一致，
+  危险操作补确认，任务页运行状态自动刷新恢复正常。
+- 浅色主题次要文字对比度达到 WCAG AA；`overrides.css` 与组件样式去重；仓库自带描述等外部
+  文本渲染前净化，降低 prompt/内容注入面。
+
+## [0.1.0] - 2026-12-02
+
+首个发布版本：项目优先的开源雷达 + AI 工作台。以下为 v0.1 全量特性记录。
+
+### Added
+
 - ESLint 10 + typescript-eslint 类型感知规则（`no-floating-promises`、`no-misused-promises`、
   `consistent-type-imports`）和 Prettier 配置，`pnpm lint` 接入 CI 且要求零警告。
 - 数据库集成测试（`pnpm test:db`）：覆盖迁移、仓库 upsert/改名、pgvector 写入、搜索过滤和
@@ -46,6 +80,9 @@
 - **外部 Feedback Desk 集成**：官网通过 `FEEDBACK_DESK_URL` / `FEEDBACK_DESK_PROJECT` 读取独立的留言与公开排期服务，并用官网自己的 UI 渲染；建议、同感、处理状态、拒绝原因和公开回复都保存在 Feedback Desk，不进入 RepoRadar 主库。
 - **移除主库留言表**（迁移 `0028`）：删除 `site_likes` / `site_comments`，官网不再直接写 RepoRadar 的 Postgres。
 - **迭代时间线**：按真实里程碑展示从 2026-10-31 开源到 v0.1.0，以及下一阶段规划。
+- **设置页「外观」分区**：跟随系统 / 浅色 / 深色三态主题选择，与顶栏主题切换实时同步，
+  选择只保存在当前浏览器。
+- **「更多」页（`/more`）**：把低频功能入口收进一页，配合一级导航收敛。
 
 ### Changed
 

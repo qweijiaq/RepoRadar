@@ -175,6 +175,45 @@ volumes:
 
 worker 默认同时执行 2 个任务，可以用 `RADAR_WORKER_CONCURRENCY`（1–8）调整；单个用户最多同时执行 2 个 AI 任务。需要横向扩容时直接启动多个 worker：任务用 `status` 原子领取，同一个任务不会被重复执行；定时采集、清理、周报等使用 PostgreSQL advisory lock 去重。收到停止信号后，worker 会停止领取新任务，并最多等待 `RADAR_WORKER_SHUTDOWN_GRACE_MS`（默认 20 秒）让在途任务收尾，超时未完成的任务由心跳回收。多进程部署时，单用户并发上限按进程计算，如需严格全局限流请在反向代理或任务层再加一层控制。
 
+### 沙箱资源调优
+
+上面那套沙箱参数里，资源上限是可以在部署时调的。`packages/core/src/sandbox.ts` 每次 `docker run` 会读这三个环境变量，留空或全空白时用代码默认值：
+
+| 变量 | 默认 | 对应 Docker 参数 | 说明 |
+| --- | --- | --- | --- |
+| `RADAR_SANDBOX_MEMORY` | `2g` | `--memory` | 单个沙箱容器的内存上限，接受 Docker 的 `512m` / `2g` 一类写法。装依赖或编译大型仓库被 OOM Kill 时上调。 |
+| `RADAR_SANDBOX_CPUS` | `2` | `--cpus` | 单个沙箱容器可用的 CPU 核数，可写 `0.5`、`1.5` 这类小数，多 worker 并行时用它限制总占用。 |
+| `RADAR_SANDBOX_PIDS_LIMIT` | `512` | `--pids-limit` | 进程/线程数上限，主要防 fork 炸弹；构建脚本需要大量并发进程时可上调。 |
+
+```dotenv
+RADAR_SANDBOX_MEMORY=4g
+RADAR_SANDBOX_CPUS=4
+RADAR_SANDBOX_PIDS_LIMIT=1024
+```
+
+注意几点：
+
+- 每个沙箱是独立容器，宿主机峰值内存约等于 `RADAR_WORKER_CONCURRENCY × RADAR_SANDBOX_MEMORY`，上调前确认给 Docker daemon 和数据库留足余量，否则先被 OOM 打死的是宿主机上的其他容器。
+- 变量名区分大小写，值原样传给 Docker CLI，不在应用侧做数值校验；写错格式（比如 `RADAR_SANDBOX_CPUS=two`）会让 `docker run` 直接失败，任务表现为执行错误而不是静默降级。
+- 改完 `.env` 要用 `docker compose up -d worker` 重建容器才会把新值写进容器环境，`docker compose restart` 不会重新读取 `env_file`。本地直接跑 `pnpm worker` 时改 shell 环境后重启进程即可。
+- 其余沙箱约束写在代码里不可配置：只读根文件系统、`--tmpfs /tmp` 固定 1 GB、`--ulimit nofile=1024:1024`、`--cap-drop ALL`、`no-new-privileges`。构建需要更大工作缓存时，调大 `--tmpfs` 需要改源码。
+
+### 安全告警
+
+**docker.sock 等于宿主机 root。** worker 容器挂载 `/var/run/docker.sock` 后，worker 内的任意代码都可以直接指挥宿主机的 Docker daemon：创建特权容器、挂载宿主根文件系统、读取其他容器的环境变量和卷、停止或篡改数据库。这条路径**不受**沙箱容器本身的任何限制（非 root UID、`--cap-drop ALL`、只读根文件系统都只作用于沙箱子容器）。任何能写入 worker 进程的攻击（依赖投毒、被入侵的任务载荷、暴露的 worker 调试口）在效果上都等同于拿到宿主机 root。因此：
+
+- 公网部署默认把 worker 当作「可信边界内的组件」对待：不暴露 worker 端口，不让不可信代码进入 Web/worker 进程本身；
+- 多租户或不受信任环境不要共享这台宿主机，考虑专用构建机 + 远程 Docker daemon（TLS/套接字转发）或 gVisor / Kata 一类强隔离运行时；
+- 不需要试接入 / 补丁 / 仓库验证功能时，直接删掉这段 volume 挂载，收敛攻击面。
+
+**沙箱容器运行在 Docker 默认 bridge 网络，不是无网沙箱。** `packages/core/src/sandbox.ts` 以 `--network bridge` 启动沙箱：执行不可信仓库代码的容器需要访问公网下载依赖（npm / pip / go / cargo 安装），所以没有断网；代价是沙箱内的代码同样可以：
+
+- 主动外连任意公网地址（数据外带、反弹连接）；
+- 访问 docker bridge 网关和宿主机上绑定了非回环地址的服务端口；
+- 与同处默认 bridge 的其他容器互访——Compose 服务在项目网络里、默认不被沙箱直连，但手工用 `docker run`（不带 `--network`）启动的容器会落在同一 bridge 上。
+
+沙箱已有的约束（非 root UID、`--cap-drop ALL`、`no-new-privileges`、只读根文件系统、内存/CPU/PID/文件句柄限额）只限制容器内的破坏，不限制网络行为。需要更强隔离时在沙箱外补一层：专用防火墙/代理强制出口白名单、`--network none` + 预置离线缓存，或独立构建机。
+
 ## 6.5 推广/演示实例（可选）
 
 如果官网只用于推广和只读演示，不希望访客在实例里创建账号或保存个人数据，使用推广模式：

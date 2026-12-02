@@ -1,6 +1,6 @@
 # RepoRadar 路线图 v0.3（M5–M8）
 
-> 更新于 2026-11-01。M0–M4 与发布基线已完成，本文件规划下一阶段。
+> 更新于 2026-12-02。M0–M4 与发布基线已完成（v0.1.0 RC 已就绪），本文件规划下一阶段。
 
 ## 一、现状盘点
 
@@ -8,7 +8,7 @@
 
 - 采集 → 富化 → 个性化排序 → 反馈 / 多样性 → 摘要 → Web / MCP 分发。
 - 订阅（topic / language / author / release）、release 追踪、加速度雷达。
-- 260+ 个单元测试、类型检查、生产构建和 Playwright E2E。
+- 430+ 个单元测试、类型检查、lint、生产构建和 Playwright E2E（含写流程覆盖）。
 - 真实模型已经跑过维护周报、接入建议、相似项目对比和曝光优化，并产出了可回看的报告。
 - git、Apache-2.0 LICENSE、GitHub Actions CI、Docker Compose、部署/运维/开发文档都已补齐。
 - MCP server、订阅、反馈、通知和后台任务队列可以工作。
@@ -54,8 +54,8 @@
 - [x] git 仓库、Apache-2.0 LICENSE、Docker Compose（postgres + web + worker）和 Dockerfile。
 - [x] GitHub Actions：typecheck、test、build；CI workflow 已接入。
 - [x] 中英文 README、截图、快速开始、部署/运维/开发文档。
-- [ ] CONTRIBUTING、CODE_OF_CONDUCT、CHANGELOG、issue/PR 模板。
-- [ ] 打 v0.1.0 tag。
+- [x] CONTRIBUTING、CODE_OF_CONDUCT、CHANGELOG、issue/PR 模板（`.github/ISSUE_TEMPLATE/` + `pull_request_template.md`）。
+- [x] 打 v0.1.0 tag（待 v0.1 审计修复合入后与用户确认重打 tag 或发 v0.1.1）。
 
 验收：新机器 `git clone && docker compose up` 后能打开 feed；CI 全绿。
 
