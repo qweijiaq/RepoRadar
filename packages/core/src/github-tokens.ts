@@ -55,6 +55,18 @@ export async function listUserGithubTokens(pool: DbPool): Promise<UserGithubToke
   return result
 }
 
+export interface RotatableGithubToken {
+  userId: number
+}
+
+export function getNextToken<T extends RotatableGithubToken>(tokens: T[], afterId?: number): T | null {
+  if (tokens.length === 0) return null
+  if (afterId === undefined) return tokens[0] ?? null
+  const index = tokens.findIndex((entry) => entry.userId === afterId)
+  if (index === -1) return tokens[0] ?? null
+  return tokens[(index + 1) % tokens.length] ?? null
+}
+
 export async function clearUserGithubToken(pool: DbPool, userId: number): Promise<void> {
   await pool.query(`DELETE FROM github_tokens WHERE user_id = $1`, [userId])
 }

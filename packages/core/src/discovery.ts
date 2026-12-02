@@ -9,7 +9,7 @@ import {
   upsertRepo,
 } from './db.js'
 import { enrichRepo } from './enrich.js'
-import { buildSearchQueries, searchRepos, type SearchWindow } from './github.js'
+import { buildSearchQueries, searchRepos, GitHubApiError, type SearchWindow } from './github.js'
 import { fetchReadme } from './github.js'
 import { hashReadme } from './enrich.js'
 import { sleep } from './utils.js'
@@ -47,6 +47,7 @@ export interface DiscoveryRun {
   inserted: number
   enriched: number
   pending: number
+  failedQueries?: number
 }
 
 export interface DiscoveryStatus {
@@ -59,9 +60,9 @@ export interface DiscoveryStatus {
 export async function ingestRepos(
   pool: DbPool,
   options: IngestOptions,
-): Promise<{ seen: number; inserted: number }> {
+): Promise<{ seen: number; inserted: number; failedQueries: number }> {
   const topics = [...new Set(options.topics.map((topic) => topic.trim()).filter(Boolean))]
-  if (topics.length === 0) return { seen: 0, inserted: 0 }
+  if (topics.length === 0) return { seen: 0, inserted: 0, failedQueries: 0 }
   const pages = Math.max(1, Math.min(5, options.pages ?? 1))
   const perPage = Math.max(5, Math.min(100, options.perPage ?? 30))
   const delayMs = Math.max(200, options.delayMs ?? 1200)
@@ -76,25 +77,31 @@ export async function ingestRepos(
   let seen = 0
   let inserted = 0
   let queryCount = 0
+  const failures: string[] = []
   try {
     for (const query of queries) {
       queryCount++
-      for (let page = 1; page <= pages; page++) {
-        const repos = await searchRepos(query, {
-          token: options.token ?? undefined,
-          page,
-          perPage,
-          ...(options.sort ? { sort: options.sort } : {}),
-        })
-        for (const repo of repos) {
-          if (repo.isFork || repo.archived) continue
-          seen++
-          const result = await upsertRepo(pool, repo)
-          if (result.inserted) inserted++
-          await saveSnapshot(pool, result.id, repo.stars)
+      try {
+        for (let page = 1; page <= pages; page++) {
+          const repos = await searchRepos(query, {
+            token: options.token ?? undefined,
+            page,
+            perPage,
+            ...(options.sort ? { sort: options.sort } : {}),
+          })
+          for (const repo of repos) {
+            if (repo.isFork || repo.archived) continue
+            seen++
+            const result = await upsertRepo(pool, repo)
+            if (result.inserted) inserted++
+            await saveSnapshot(pool, result.id, repo.stars)
+          }
+          if (repos.length < perPage) break
+          await sleep(delayMs)
         }
-        if (repos.length < perPage) break
-        await sleep(delayMs)
+      } catch (error) {
+        if (!(error instanceof GitHubApiError)) throw error
+        failures.push(String(error).slice(0, 300))
       }
       await sleep(delayMs)
     }
@@ -102,8 +109,14 @@ export async function ingestRepos(
     await finishIngestRun(pool, runId, { queryCount, reposSeen: seen, reposNew: inserted }, String(error))
     throw error
   }
-  await finishIngestRun(pool, runId, { queryCount, reposSeen: seen, reposNew: inserted })
-  return { seen, inserted }
+  const stats = { queryCount, reposSeen: seen, reposNew: inserted }
+  if (failures.length > 0) {
+    const summary = `partial: ${failures.length}/${queries.length} queries failed: ${failures[0]}`
+    await finishIngestRun(pool, runId, stats, summary.slice(0, 600))
+  } else {
+    await finishIngestRun(pool, runId, stats)
+  }
+  return { seen, inserted, failedQueries: failures.length }
 }
 
 export async function enrichPendingRepos(pool: DbPool, options: DiscoveryEnrichOptions = {}): Promise<number> {
@@ -179,6 +192,7 @@ export async function runDiscovery(
     inserted: ingest.inserted,
     enriched,
     pending: status.pendingRepos,
+    failedQueries: ingest.failedQueries,
   }
   await saveDiscoveryRun(pool, run)
   return run

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { sleep } from './utils.js'
 import type { RepoInput } from './types.js'
 
 export function githubApiBase(): string {
@@ -166,15 +167,75 @@ export class GitHubApiError extends Error {
   }
 }
 
-async function describeGitHubError(response: Response): Promise<string> {
+export class GithubRateLimitError extends GitHubApiError {
+  readonly retryAfterMs: number
+  readonly retryAt: number
+
+  constructor(status: number, message: string, retryAfterMs: number) {
+    super(status, message)
+    this.name = 'GithubRateLimitError'
+    this.retryAfterMs = retryAfterMs
+    this.retryAt = Date.now() + retryAfterMs
+  }
+}
+
+const RATE_LIMIT_MAX_RETRIES = 2
+const RATE_LIMIT_MAX_WAIT_MS = 120_000
+const RATE_LIMIT_MIN_WAIT_MS = 1_000
+const RATE_LIMIT_DEFAULT_WAIT_MS = 60_000
+
+function parseRetryAfterMs(value: string | null): number | null {
+  if (!value) return null
+  const seconds = Number(value)
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.round(seconds * 1000)
+  const date = Date.parse(value)
+  return Number.isFinite(date) ? Math.max(0, date - Date.now()) : null
+}
+
+export async function ghError(response: Response): Promise<GitHubApiError> {
+  const body = (await response.text()).slice(0, 300)
+  const status = response.status
   const remaining = response.headers.get('x-ratelimit-remaining')
   const reset = response.headers.get('x-ratelimit-reset')
-  const body = (await response.text()).slice(0, 300)
+  const retryAfter = parseRetryAfterMs(response.headers.get('retry-after'))
+  const secondary = response.headers.get('x-secondary-rate-limit')
   const hint =
     remaining === '0' && reset
       ? `（触发速率限制，约 ${new Date(Number(reset) * 1000).toLocaleTimeString()} 重置）`
       : ''
-  return `GitHub API ${response.status}${hint}: ${body}`
+  const message = `GitHub API ${status}${hint}: ${body}`
+  const rateLimited =
+    status === 429 ||
+    (status === 403 &&
+      (retryAfter !== null ||
+        secondary !== null ||
+        remaining === '0' ||
+        /rate limit/i.test(body)))
+  if (rateLimited) {
+    const resetMs = remaining === '0' && reset ? Number(reset) * 1000 - Date.now() : null
+    const retryAfterMs = Math.max(0, retryAfter ?? resetMs ?? RATE_LIMIT_DEFAULT_WAIT_MS)
+    return new GithubRateLimitError(status, message, retryAfterMs)
+  }
+  return new GitHubApiError(status, message)
+}
+
+async function ghFetch(
+  url: string,
+  headers: Record<string, string>,
+  timeoutMs: number,
+  maxRetries: number = RATE_LIMIT_MAX_RETRIES,
+): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(url, { headers, signal: AbortSignal.timeout(timeoutMs) })
+    if (response.ok || response.status === 404) return response
+    const error = await ghError(response)
+    if (error instanceof GithubRateLimitError && attempt < maxRetries) {
+      // retryAfterMs 可能为 0（reset 窗口已过），退避加下限避免连续即时打限流端点
+      await sleep(Math.max(RATE_LIMIT_MIN_WAIT_MS, Math.min(error.retryAfterMs, RATE_LIMIT_MAX_WAIT_MS)))
+      continue
+    }
+    throw error
+  }
 }
 
 export async function searchRepos(query: string, options: SearchOptions): Promise<RepoInput[]> {
@@ -185,11 +246,12 @@ export async function searchRepos(query: string, options: SearchOptions): Promis
     per_page: String(options.perPage ?? 50),
     page: String(options.page ?? 1),
   })
-  const response = await fetch(`${githubApiBase()}/search/repositories?${params.toString()}`, {
-    headers: githubHeaders(options.token),
-    signal: AbortSignal.timeout(8000),
-  })
-  if (!response.ok) throw new GitHubApiError(response.status, await describeGitHubError(response))
+  const response = await ghFetch(
+    `${githubApiBase()}/search/repositories?${params.toString()}`,
+    githubHeaders(options.token),
+    8000,
+  )
+  if (!response.ok) throw await ghError(response)
   const data = (await response.json()) as { items?: unknown }
   const repos: RepoInput[] = []
   let invalid = 0
@@ -206,24 +268,22 @@ export async function searchRepos(query: string, options: SearchOptions): Promis
 }
 
 export async function fetchRepo(fullName: string, token?: string): Promise<RepoInput | null> {
-  const response = await fetch(`${githubApiBase()}/repos/${fullName}`, {
-    headers: githubHeaders(token),
-    signal: AbortSignal.timeout(10_000),
-  })
+  const response = await ghFetch(`${githubApiBase()}/repos/${fullName}`, githubHeaders(token), 10_000)
   if (response.status === 404) return null
-  if (!response.ok) throw new GitHubApiError(response.status, await describeGitHubError(response))
+  if (!response.ok) throw await ghError(response)
   const payload = parseGitHubRepoPayload(await response.json())
   if (!payload) throw new GitHubApiError(502, 'GitHub 返回的仓库结构不符合预期')
   return mapGitHubRepo(payload)
 }
 
 export async function fetchReadme(fullName: string, token: string): Promise<string | null> {
-  const response = await fetch(`${githubApiBase()}/repos/${fullName}/readme`, {
-    headers: githubHeaders(token, 'application/vnd.github.raw'),
-    signal: AbortSignal.timeout(10_000),
-  })
+  const response = await ghFetch(
+    `${githubApiBase()}/repos/${fullName}/readme`,
+    githubHeaders(token, 'application/vnd.github.raw'),
+    10_000,
+  )
   if (response.status === 404) return null
-  if (!response.ok) throw new GitHubApiError(response.status, await describeGitHubError(response))
+  if (!response.ok) throw await ghError(response)
   return (await response.text()).slice(0, 20_000)
 }
 
@@ -237,12 +297,13 @@ export interface LatestRelease {
 }
 
 export async function fetchLatestRelease(fullName: string, token?: string): Promise<LatestRelease | null> {
-  const response = await fetch(`${githubApiBase()}/repos/${fullName}/releases/latest`, {
-    headers: githubHeaders(token),
-    signal: AbortSignal.timeout(10_000),
-  })
+  const response = await ghFetch(
+    `${githubApiBase()}/repos/${fullName}/releases/latest`,
+    githubHeaders(token),
+    10_000,
+  )
   if (response.status === 404) return null
-  if (!response.ok) throw new GitHubApiError(response.status, await describeGitHubError(response))
+  if (!response.ok) throw await ghError(response)
 
   const data = (await response.json()) as {
     tag_name?: string
@@ -285,12 +346,13 @@ export async function fetchRepoFile(
     .split('/')
     .map((segment) => encodeURIComponent(segment))
     .join('/')
-  const response = await fetch(`${githubApiBase()}/repos/${fullName}/contents/${encoded}`, {
-    headers: githubHeaders(token, 'application/vnd.github.raw'),
-    signal: AbortSignal.timeout(10_000),
-  })
+  const response = await ghFetch(
+    `${githubApiBase()}/repos/${fullName}/contents/${encoded}`,
+    githubHeaders(token, 'application/vnd.github.raw'),
+    10_000,
+  )
   if (response.status === 404) return null
-  if (!response.ok) throw new GitHubApiError(response.status, await describeGitHubError(response))
+  if (!response.ok) throw await ghError(response)
   const text = await response.text()
   return {
     path,
@@ -306,10 +368,8 @@ export async function fetchRepoFile(
  */
 export async function fetchTokenScopes(token: string): Promise<string[] | null> {
   try {
-    const response = await fetch(`${githubApiBase()}/user`, {
-      headers: githubHeaders(token),
-      signal: AbortSignal.timeout(8000),
-    })
+    // 交互路径（token 绑定/校验）：不退避重试，限流也立即失败返回 null
+    const response = await ghFetch(`${githubApiBase()}/user`, githubHeaders(token), 8000, 0)
     if (!response.ok) return null
     const raw = response.headers.get('x-oauth-scopes')
     if (raw === null) return null
@@ -337,14 +397,12 @@ export async function listOpenIssues(
   options: { token?: string | null; limit?: number } = {},
 ): Promise<OpenIssue[]> {
   const perPage = Math.max(5, Math.min(50, options.limit ?? 30))
-  const response = await fetch(
+  const response = await ghFetch(
     `${githubApiBase()}/repos/${fullName}/issues?state=open&sort=updated&direction=desc&per_page=${perPage}`,
-    {
-      headers: githubHeaders(options.token ?? undefined),
-      signal: AbortSignal.timeout(10_000),
-    },
+    githubHeaders(options.token ?? undefined),
+    10_000,
   )
-  if (!response.ok) throw new GitHubApiError(response.status, await describeGitHubError(response))
+  if (!response.ok) throw await ghError(response)
   const items = (await response.json()) as Array<{
     number?: number
     title?: string
@@ -371,11 +429,12 @@ export async function listOpenIssues(
 
 /** 列出仓库 HEAD 的全部文件路径（用于代码索引挑选入口文件）。 */
 export async function listRepoTree(fullName: string, token?: string): Promise<string[]> {
-  const response = await fetch(`${githubApiBase()}/repos/${fullName}/git/trees/HEAD?recursive=1`, {
-    headers: githubHeaders(token),
-    signal: AbortSignal.timeout(10_000),
-  })
-  if (!response.ok) throw new GitHubApiError(response.status, await describeGitHubError(response))
+  const response = await ghFetch(
+    `${githubApiBase()}/repos/${fullName}/git/trees/HEAD?recursive=1`,
+    githubHeaders(token),
+    10_000,
+  )
+  if (!response.ok) throw await ghError(response)
   const data = (await response.json()) as { tree?: Array<{ path?: string; type?: string }> }
   if (!Array.isArray(data.tree)) return []
   return data.tree
