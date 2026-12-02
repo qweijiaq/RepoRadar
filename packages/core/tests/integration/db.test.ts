@@ -66,7 +66,21 @@ describe.skipIf(!hasTestDatabase)('database integration', () => {
       '0028_drop_site_community',
       '0029_job_dedupe_index',
       '0030_system_user',
+      '0031_discovery_expansion',
     ])
+  })
+
+  it('0031 建出发现扩展表与索引且可重放', async () => {
+    if (!pool) throw new Error('pool 未初始化')
+    const tables = await pool.query<{ tablename: string }>(
+      `SELECT tablename FROM pg_tables WHERE schemaname = current_schema() AND tablename = ANY($1)`,
+      [['repo_manifests', 'repo_stargazers', 'co_star_cache']],
+    )
+    expect(tables.rows).toHaveLength(3)
+    const idx = await pool.query(
+      `SELECT 1 FROM pg_indexes WHERE schemaname = current_schema() AND indexname = 'repo_manifests_deps_gin'`,
+    )
+    expect(idx.rowCount).toBe(1)
   })
 
   it('最早真实用户兜底不被系统账号 seed 抢占', async () => {
