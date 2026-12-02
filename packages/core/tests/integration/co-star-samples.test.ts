@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { DbPool } from '../../src/db.js'
 import {
   COSTAR_BUDGET_KEY,
+  isCostarDeferred,
   listReposNeedingSamples,
   sampleStargazers,
   saveStargazerSamples,
@@ -158,6 +159,7 @@ describe.skipIf(!hasTestDatabase)('co-star samples integration', () => {
       [COSTAR_BUDGET_KEY],
     )
     expect(Number(rows[0]?.value.used ?? 0)).toBe(0)
+    expect(await isCostarDeferred(pool)).toBe(true)
   })
 
   it('预算内抓取按实际页数记账并写入样本', async () => {

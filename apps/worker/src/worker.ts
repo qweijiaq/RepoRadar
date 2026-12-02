@@ -20,6 +20,7 @@ import {
   getAuthenticatedLogin,
   hasAuthSecret,
   hasReleaseEvents,
+  isCostarDeferred,
   listPendingDeliveries,
   listReleaseWatchRepos,
   listReposNeedingManifestIndex,
@@ -439,6 +440,7 @@ async function scheduledStarSamples(): Promise<void> {
   if (Date.now() - lastStarSampleAt < STAR_SAMPLE_INTERVAL) return
   lastStarSampleAt = Date.now()
   try {
+    if (await isCostarDeferred(pool)) return
     const ownerId = await periodicAiOwnerId()
     if (!ownerId) return
     const targets = await listReposNeedingSamples(pool, { limit: 200 })

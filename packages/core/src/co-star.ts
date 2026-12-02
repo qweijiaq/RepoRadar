@@ -1,8 +1,10 @@
 import type { DbPool } from './db.js'
 import { GitHubApiError, fetchRateLimitRemaining, fetchStargazers } from './github.js'
+import { loadUserStars } from './users.js'
 
 export const COSTAR_BUDGET_KEY = 'costar.budget'
 export const COSTAR_FETCHED_KEY = 'costar.samples.fetched'
+export const COSTAR_DEFERRED_KEY = 'costar.deferredUntil'
 
 export function computeDailyBudget(quotaRemaining: number, ratio = 0.25): number {
   if (!Number.isFinite(quotaRemaining)) return 0
@@ -53,19 +55,6 @@ export function costarBudgetRatio(env: NodeJS.ProcessEnv = process.env): number 
 export function todayKey(now: Date = new Date()): string {
   // WHY UTC 零点与 GitHub 配额窗口不齐，日切后窗口重叠段会多算额度（偏乐观），此处接受该近似
   return now.toISOString().slice(0, 10)
-}
-
-export async function loadCostarBudget(pool: DbPool): Promise<CostarBudget> {
-  const { rows } = await pool.query<{ value: Partial<CostarBudget> }>(
-    `SELECT value FROM app_settings WHERE key = $1`,
-    [COSTAR_BUDGET_KEY],
-  )
-  const value = rows[0]?.value
-  const used = Number(value?.used ?? 0)
-  return {
-    date: typeof value?.date === 'string' ? value.date : '',
-    used: Number.isFinite(used) && used > 0 ? Math.floor(used) : 0,
-  }
 }
 
 export async function admitStargazerPages(
@@ -158,15 +147,6 @@ export async function recordStarSampleFetch(
          updated_at = now()`,
     [COSTAR_FETCHED_KEY, repo, at.toISOString()],
   )
-}
-
-export async function loadStarSampleFetches(pool: DbPool): Promise<Record<string, string>> {
-  const { rows } = await pool.query<{ value: Record<string, string> }>(
-    `SELECT value FROM app_settings WHERE key = $1`,
-    [COSTAR_FETCHED_KEY],
-  )
-  const value = rows[0]?.value
-  return value && typeof value === 'object' ? value : {}
 }
 
 export async function saveStargazerSamples(
@@ -285,7 +265,10 @@ export async function sampleStargazers(
   const quota = remaining ?? Math.min(sampleLimit, COSTAR_FALLBACK_QUOTA)
   const budget = computeDailyBudget(quota, costarBudgetRatio())
   const admission = await admitStargazerPages(pool, { pages, budget, today })
-  if (!admission.allowed) return { repoFullName, saved: 0, pages: 0, status: 'deferred' }
+  if (!admission.allowed) {
+    await markCostarDeferred(pool, nextUtcMidnight())
+    return { repoFullName, saved: 0, pages: 0, status: 'deferred' }
+  }
 
   let samples: StargazerSample[]
   try {
@@ -310,4 +293,217 @@ export async function sampleStargazers(
   await saveStargazerSamples(pool, repoFullName, samples)
   await recordStarSampleFetch(pool, repoFullName)
   return { repoFullName, saved: samples.length, pages: usedPages, status: 'ok' }
+}
+
+export function nextUtcMidnight(now: Date = new Date()): Date {
+  const next = new Date(now)
+  next.setUTCHours(0, 0, 0, 0)
+  next.setUTCDate(next.getUTCDate() + 1)
+  return next
+}
+
+export async function markCostarDeferred(pool: DbPool, until: Date = nextUtcMidnight()): Promise<void> {
+  await pool.query(
+    `INSERT INTO app_settings (key, value) VALUES ($1, jsonb_build_object('until', $2::text))
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+    [COSTAR_DEFERRED_KEY, until.toISOString()],
+  )
+}
+
+export async function loadCostarDeferredUntil(pool: DbPool): Promise<Date | null> {
+  const { rows } = await pool.query<{ until: string | null }>(
+    `SELECT value->>'until' AS until FROM app_settings WHERE key = $1`,
+    [COSTAR_DEFERRED_KEY],
+  )
+  const raw = rows[0]?.until
+  if (!raw) return null
+  const at = new Date(raw)
+  return Number.isNaN(at.getTime()) ? null : at
+}
+
+export async function isCostarDeferred(pool: DbPool, now: Date = new Date()): Promise<boolean> {
+  const until = await loadCostarDeferredUntil(pool)
+  return until !== null && until.getTime() > now.getTime()
+}
+
+export interface CoStarPair {
+  repoFullName: string
+  sharedCount: number
+  samplePairs: number
+}
+
+export interface CoStarRepoOptions {
+  minShared?: number
+  limit?: number
+  ttlHours?: number
+}
+
+const COSTAR_DEFAULT_MIN_SHARED = 20
+const COSTAR_DEFAULT_LIMIT = 50
+const COSTAR_DEFAULT_TTL_HOURS = 24
+const COSTAR_CACHE_MAX_ROWS = 500
+
+function normalizeRepo(repo: string): string {
+  return repo.trim()
+}
+
+function orderedPair(a: string, b: string): [string, string] {
+  return a <= b ? [a, b] : [b, a]
+}
+
+function positiveFloor(value: number | undefined, fallback: number): number {
+  if (value === undefined || !Number.isFinite(value) || value < 0) return fallback
+  return Math.floor(value)
+}
+
+async function loadSampleCounts(pool: DbPool, repos: string[]): Promise<Map<string, number>> {
+  const counts = new Map<string, number>()
+  if (repos.length === 0) return counts
+  const { rows } = await pool.query<{ repo_full_name: string; n: string }>(
+    `SELECT repo_full_name, count(*) AS n FROM repo_stargazers
+     WHERE repo_full_name = ANY($1::text[])
+     GROUP BY repo_full_name`,
+    [repos],
+  )
+  for (const row of rows) counts.set(row.repo_full_name, Number(row.n))
+  return counts
+}
+
+export async function coStarForRepo(
+  pool: DbPool,
+  repo: string,
+  opts: CoStarRepoOptions = {},
+): Promise<CoStarPair[]> {
+  const target = normalizeRepo(repo)
+  if (!target) return []
+  const minShared = positiveFloor(opts.minShared, COSTAR_DEFAULT_MIN_SHARED)
+  const limit = Math.max(1, positiveFloor(opts.limit, COSTAR_DEFAULT_LIMIT))
+  const ttlHours = positiveFloor(opts.ttlHours, COSTAR_DEFAULT_TTL_HOURS)
+
+  const cached = await pool.query<{ other: string; shared_count: number; sample_pairs: number }>(
+    `SELECT CASE WHEN repo_a = $1 THEN repo_b ELSE repo_a END AS other,
+            shared_count, sample_pairs
+     FROM co_star_cache
+     WHERE (repo_a = $1 OR repo_b = $1)
+       AND computed_at > now() - ($2::int * INTERVAL '1 hour')
+     ORDER BY shared_count DESC, other
+     LIMIT $3`,
+    [target, ttlHours, limit],
+  )
+  if (cached.rows.length > 0) {
+    return cached.rows
+      .filter((row) => row.shared_count >= minShared)
+      .slice(0, limit)
+      .map((row) => ({
+        repoFullName: row.other,
+        sharedCount: row.shared_count,
+        samplePairs: row.sample_pairs,
+      }))
+  }
+
+  const { rows } = await pool.query<{ repo_full_name: string; shared: string }>(
+    `SELECT s2.repo_full_name, count(*) AS shared
+     FROM repo_stargazers s1
+     JOIN repo_stargazers s2 ON s1.stargazer_login = s2.stargazer_login
+     WHERE s1.repo_full_name = $1 AND s2.repo_full_name <> $1
+     GROUP BY s2.repo_full_name
+     ORDER BY shared DESC, s2.repo_full_name
+     LIMIT $2`,
+    [target, COSTAR_CACHE_MAX_ROWS],
+  )
+  if (rows.length === 0) return []
+
+  const others = rows.map((row) => row.repo_full_name)
+  const samples = await loadSampleCounts(pool, [target, ...others])
+  const targetSample = samples.get(target) ?? 0
+  const pairs = rows.map((row) => ({
+    repoFullName: row.repo_full_name,
+    sharedCount: Number(row.shared),
+    samplePairs: Math.min(targetSample, samples.get(row.repo_full_name) ?? 0),
+  }))
+
+  const repoA: string[] = []
+  const repoB: string[] = []
+  for (const pair of pairs) {
+    const [a, b] = orderedPair(target, pair.repoFullName)
+    repoA.push(a)
+    repoB.push(b)
+  }
+  await pool.query(
+    `INSERT INTO co_star_cache (repo_a, repo_b, shared_count, sample_pairs, computed_at)
+     SELECT t.a, t.b, t.shared, t.pairs, now()
+     FROM unnest($1::text[], $2::text[], $3::int[], $4::int[]) AS t(a, b, shared, pairs)
+     ON CONFLICT (repo_a, repo_b) DO UPDATE
+     SET shared_count = EXCLUDED.shared_count,
+         sample_pairs = EXCLUDED.sample_pairs,
+         computed_at = EXCLUDED.computed_at`,
+    [
+      repoA,
+      repoB,
+      pairs.map((pair) => pair.sharedCount),
+      pairs.map((pair) => pair.samplePairs),
+    ],
+  )
+
+  return pairs.filter((pair) => pair.sharedCount >= minShared).slice(0, limit)
+}
+
+export interface CoStarUserOptions {
+  minShared?: number
+  limit?: number
+}
+
+export async function coStarForUser(
+  pool: DbPool,
+  userId: number,
+  candidates: string[],
+  opts: CoStarUserOptions = {},
+): Promise<Map<string, { sharedCount: number; matchedRepos: number; samplePairs: number }>> {
+  const result = new Map<string, { sharedCount: number; matchedRepos: number; samplePairs: number }>()
+  const wanted = [...new Set(candidates.map(normalizeRepo).filter((name) => name.length > 0))]
+  if (wanted.length === 0) return result
+  const starred = [...(await loadUserStars(pool, userId))]
+  if (starred.length === 0) return result
+  const minShared = positiveFloor(opts.minShared, COSTAR_DEFAULT_MIN_SHARED)
+  const limit = Math.max(1, positiveFloor(opts.limit, COSTAR_DEFAULT_LIMIT))
+
+  const { rows } = await pool.query<{ candidate: string; shared: string; matched: string; sample_pairs: string }>(
+    `WITH samples AS (
+       SELECT repo_full_name, count(*) AS n FROM repo_stargazers
+       WHERE repo_full_name = ANY($1::text[]) OR repo_full_name = ANY($2::text[])
+       GROUP BY repo_full_name
+     ),
+     pairs AS (
+       SELECT s2.repo_full_name AS candidate,
+              count(DISTINCT s1.stargazer_login) AS shared,
+              count(DISTINCT s1.repo_full_name) AS matched
+       FROM repo_stargazers s1
+       JOIN repo_stargazers s2 ON s1.stargazer_login = s2.stargazer_login
+       WHERE s1.repo_full_name = ANY($1::text[])
+         AND s2.repo_full_name = ANY($2::text[])
+         AND s2.repo_full_name <> ALL($1::text[])
+       GROUP BY s2.repo_full_name
+     ),
+     user_total AS (
+       SELECT count(DISTINCT stargazer_login) AS n
+       FROM repo_stargazers WHERE repo_full_name = ANY($1::text[])
+     )
+     SELECT p.candidate, p.shared, p.matched,
+            LEAST(COALESCE(cs.n, 0), ut.n) AS sample_pairs
+     FROM pairs p
+     JOIN samples cs ON cs.repo_full_name = p.candidate
+     CROSS JOIN user_total ut
+     WHERE p.shared >= $3
+     ORDER BY p.shared DESC, p.candidate
+     LIMIT $4`,
+    [starred, wanted, minShared, limit],
+  )
+  for (const row of rows) {
+    result.set(row.candidate, {
+      sharedCount: Number(row.shared),
+      matchedRepos: Number(row.matched),
+      samplePairs: Number(row.sample_pairs),
+    })
+  }
+  return result
 }
