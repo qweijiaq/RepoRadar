@@ -12,7 +12,9 @@ const { Pool } = pg
 export type DbPool = PgPool
 
 export function createPool(databaseUrl: string): DbPool {
-  return new Pool({ connectionString: databaseUrl, max: 5 })
+  const raw = Number(process.env.PG_POOL_MAX)
+  const poolMax = Number.isFinite(raw) ? Math.min(50, Math.max(1, Math.floor(raw))) : 10
+  return new Pool({ connectionString: databaseUrl, max: poolMax })
 }
 
 const MIGRATION_LOCK_ID = 728412

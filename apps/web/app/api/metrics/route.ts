@@ -1,7 +1,12 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { loadOpsMetrics, renderPrometheus, getPool } from '@repo-radar/core'
 
 export const dynamic = 'force-dynamic'
+
+function digest(value: string): Buffer {
+  return createHash('sha256').update(value).digest()
+}
 
 export async function GET(request: Request): Promise<NextResponse> {
   const token = process.env.METRICS_TOKEN?.trim()
@@ -11,7 +16,8 @@ export async function GET(request: Request): Promise<NextResponse> {
       headers: { 'content-type': 'text/plain; charset=utf-8' },
     })
   }
-  if (request.headers.get('authorization') !== `Bearer ${token}`) {
+  const provided = request.headers.get('authorization') ?? ''
+  if (!timingSafeEqual(digest(provided), digest(`Bearer ${token}`))) {
     return new NextResponse('unauthorized\n', {
       status: 401,
       headers: { 'www-authenticate': 'Bearer', 'content-type': 'text/plain; charset=utf-8' },

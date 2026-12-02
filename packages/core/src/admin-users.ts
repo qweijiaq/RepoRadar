@@ -54,7 +54,12 @@ export async function listAdminUserOverview(
        u.prefs->>'notificationEmail' AS notification_email,
        u.created_at,
        u.stars_synced_at,
-       (SELECT count(*) FROM jsonb_object_keys(COALESCE(u.profile->'topicWeights', '{}'::jsonb))) AS topic_count,
+       (SELECT count(*) FROM jsonb_object_keys(
+          CASE jsonb_typeof(u.profile->'topicWeights')
+            WHEN 'object' THEN u.profile->'topicWeights'
+            ELSE '{}'::jsonb
+          END
+        )) AS topic_count,
        (SELECT count(*) FROM ai_jobs j WHERE j.user_id = u.id) AS jobs_total,
        (SELECT count(*) FROM ai_jobs j WHERE j.user_id = u.id AND j.status = 'running') AS jobs_running,
        (SELECT count(*) FROM ai_jobs j WHERE j.user_id = u.id AND j.status = 'failed') AS jobs_failed,

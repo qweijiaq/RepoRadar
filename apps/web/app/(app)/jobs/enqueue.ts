@@ -8,6 +8,7 @@ import {
   type LlmConfig,
   getPool,
   encryptJobToken,
+  safeInternalRedirect,
 } from '@repo-radar/core'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
@@ -155,8 +156,7 @@ export async function enqueueComparisonAction(formData: FormData): Promise<void>
   const { pool, userId } = await context()
 
   const project = String(formData.get('project') ?? '').trim()
-  const returnToRaw = String(formData.get('returnTo') ?? '')
-  const returnTo = returnToRaw.startsWith('/') ? returnToRaw : '/workbench/integrations'
+  const returnTo = safeInternalRedirect(String(formData.get('returnTo') ?? ''), '/feed')
   const candidates = [
     ...new Set(
       formData

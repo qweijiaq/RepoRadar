@@ -1,3 +1,19 @@
+const INTERNAL_REDIRECT_BASE = 'http://internal.radar'
+
+export function safeInternalRedirect(target: string, fallback: string): string {
+  if (!target.startsWith('/')) return fallback
+  if (/[\\\u0000-\u0020\u007f-\u009f]/.test(target)) return fallback
+  let parsed: URL
+  try {
+    parsed = new URL(target, INTERNAL_REDIRECT_BASE)
+  } catch {
+    return fallback
+  }
+  return parsed.origin === INTERNAL_REDIRECT_BASE
+    ? `${parsed.pathname}${parsed.search}${parsed.hash}`
+    : fallback
+}
+
 export function clamp01(value: number): number {
   if (!Number.isFinite(value)) return 0
   return Math.min(1, Math.max(0, value))

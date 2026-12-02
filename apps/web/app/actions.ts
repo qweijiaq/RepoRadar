@@ -77,6 +77,7 @@ import {
   fetchGitHubRepo,
   loadProjectContext,
   sendMail,
+  safeInternalRedirect,
 } from '@repo-radar/core'
 import { revalidatePath } from 'next/cache'
 import { headers } from 'next/headers'
@@ -101,21 +102,22 @@ import { sessionAccessToken, sessionUser } from '@/lib/session'
 import { rebuildProfile, syncUserTaste } from '@/lib/sync'
 import { findUserById, savePrefs } from '@/lib/users'
 
+function safeReturnTo(value: FormDataEntryValue | null | undefined, fallback: string): string {
+  return safeInternalRedirect(String(value ?? ''), fallback)
+}
+
 export async function signInGithubAction(formData?: FormData): Promise<void> {
-  const requested = String(formData?.get('redirectTo') ?? '')
-  const redirectTo = requested.startsWith('/') ? requested : '/feed'
+  const redirectTo = safeReturnTo(formData?.get('redirectTo'), '/feed')
   await signIn('github', { redirectTo })
 }
 
 export async function signInGithubRepoAction(formData?: FormData): Promise<void> {
-  const requested = String(formData?.get('redirectTo') ?? '')
-  const redirectTo = requested.startsWith('/') ? requested : '/repos'
+  const redirectTo = safeReturnTo(formData?.get('redirectTo'), '/repos')
   await signIn('github', { redirectTo }, { scope: GITHUB_REPO_SCOPES })
 }
 
 export async function signInGithubDeleteReposAction(formData?: FormData): Promise<void> {
-  const requested = String(formData?.get('redirectTo') ?? '')
-  const redirectTo = requested.startsWith('/') ? requested : '/repos'
+  const redirectTo = safeReturnTo(formData?.get('redirectTo'), '/repos')
   await signIn('github', { redirectTo }, { scope: GITHUB_DELETE_REPO_SCOPES })
 }
 
@@ -664,11 +666,6 @@ async function deletableCollection(collectionId: number, userId: number) {
   if (collection.access === 'owner') return collection
   if (collection.teamRole && canManageTeam(collection.teamRole)) return collection
   return null
-}
-
-function safeReturnTo(value: FormDataEntryValue | null, fallback: string): string {
-  const path = String(value ?? '')
-  return path.startsWith('/') ? path : fallback
 }
 
 export async function addToCollectionAction(formData: FormData): Promise<void> {
