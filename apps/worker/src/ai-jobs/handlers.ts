@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import {
   addNotification,
   buildDiscoveryQueries,
@@ -9,7 +10,9 @@ import {
   loadHandledState,
   watchMatchHandled,
   fetchIssueContext,
+  normalizeManifestDeps,
   fetchRepo,
+  fetchRepoManifests,
   fetchMaintainerSnapshot,
   enrichPendingRepos,
   fetchReadme,
@@ -64,6 +67,7 @@ import {
   saveIntegrationReport,
   saveIssuePlan,
   saveMaintainerReport,
+  saveManifest,
   savePatchDraft,
   saveRepoProfile,
   saveSimilarReport,
@@ -1037,6 +1041,42 @@ async function enrichJob(pool: DbPool, userId: number, job: JobRecord, progress:
   return { href: '/settings?pool=enriched', label: `已富化 ${enriched} 个仓库` }
 }
 
+function manifestContentHash(files: { name: string; content: string }[]): string {
+  const hash = createHash('sha256')
+  for (const file of files) hash.update(`${file.name}\n${file.content}`)
+  return hash.digest('hex')
+}
+
+async function manifestIndexJob(
+  pool: DbPool,
+  userId: number,
+  job: JobRecord,
+  progress: Progress,
+): Promise<JobResult> {
+  const config = loadConfig()
+  const repoFullName = job.payload.repoFullName?.trim()
+  if (!repoFullName) throw new Error('缺少仓库名')
+  let token = decryptJobToken(job.payload.token) ?? config.githubToken ?? null
+  if (!token) {
+    const stored = await listUserGithubTokens(pool)
+    token = stored.find((entry) => entry.userId === userId)?.token ?? stored[0]?.token ?? null
+  }
+  await progress('抓取项目清单…')
+  const files = await fetchRepoManifests(token, repoFullName)
+  const deps = normalizeManifestDeps(files)
+  await saveManifest(
+    pool,
+    repoFullName,
+    deps,
+    manifestContentHash(files),
+    files.length > 0 ? 'ok' : 'no-manifest',
+  )
+  return {
+    href: `/r/${repoFullName}`,
+    label: files.length > 0 ? `已索引 ${deps.length} 个依赖` : '未找到项目清单',
+  }
+}
+
 async function activityJob(pool: DbPool, userId: number, job: JobRecord, progress: Progress): Promise<JobResult> {
   const token = requireToken(job)
   await progress('检查仓库的 star / fork / Issue / PR 动态…')
@@ -1246,6 +1286,8 @@ export async function runJobHandler(
       return swapTrialJob(pool, userId, job, progress)
     case 'repo-profile':
       return repoProfileJob(pool, userId, job, progress)
+    case 'manifest-index':
+      return manifestIndexJob(pool, userId, job, progress)
     case 'patch':
       return patchJob(pool, userId, job, progress)
     case 'upgrade':

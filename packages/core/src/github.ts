@@ -362,6 +362,26 @@ export async function fetchRepoFile(
 }
 
 
+const MANIFEST_FILES = ['package.json', 'pyproject.toml', 'go.mod', 'Cargo.toml'] as const
+
+export async function fetchRepoManifests(
+  token: string | null,
+  fullName: string,
+): Promise<{ name: string; content: string }[]> {
+  const files: { name: string; content: string }[] = []
+  for (const name of MANIFEST_FILES) {
+    const response = await ghFetch(
+      `${githubApiBase()}/repos/${fullName}/contents/${name}`,
+      githubHeaders(token ?? undefined, 'application/vnd.github.raw+json'),
+      10_000,
+    )
+    if (response.status === 404) continue
+    if (!response.ok) throw await ghError(response)
+    files.push({ name, content: await response.text() })
+  }
+  return files
+}
+
 /**
  * 读取 OAuth token 实际授予的 scope（GitHub 在响应头 x-oauth-scopes 返回）。
  * 细粒度 token 可能没有该响应头，此时返回 null，调用方应按未知处理。
