@@ -280,7 +280,7 @@
   padding: 3px 8px;
   border-radius: 999px;
   background: rgba(15, 23, 42, 0.72);
-  color: #fff;
+  color: var(--inverse-text);
   font-family: var(--sans);
   font-size: 11px;
   letter-spacing: 0.02em;
@@ -331,7 +331,7 @@
   border: 1px solid rgba(255, 255, 255, 0.35);
   border-radius: 50%;
   background: rgba(15, 23, 42, 0.75);
-  color: #fff;
+  color: var(--inverse-text);
   font-size: 22px;
   line-height: 1;
   cursor: pointer;
@@ -1289,11 +1289,13 @@
   color: var(--danger);
 }
 
-.ef-version {
-  margin-top: 6px !important;
-  color: var(--accent-2) !important;
+/* 提高特异性到 `.ef-card > p.ef-version` 以稳定压过 `.ef-card > p`（0,1,1）的基础段落样式，
+   替代原先 3 处 !important（TSX 仅在 external-feedback 的 .ef-card 内使用该元素）。 */
+.ef-card > p.ef-version {
+  margin-top: 6px;
+  color: var(--accent-2);
   font-family: var(--mono);
-  font-size: 11px !important;
+  font-size: 11px;
 }
 
 .ef-reason,
@@ -1479,8 +1481,8 @@
   .icon-button,
   .theme-toggle.compact,
   .search-trigger.compact {
-    width: 34px;
-    height: 34px;
+    width: 40px;
+    height: 40px;
   }
 
   .workbench-tab {

@@ -9,8 +9,10 @@
   --line-strong: rgba(21, 22, 26, 0.16);
   --text: #15161a;
   --text-70: rgba(21, 22, 26, 0.7);
-  --text-45: rgba(21, 22, 26, 0.58);
-  --muted: rgba(21, 22, 26, 0.58);
+  /* 0.68 alpha：对 --bg #f7f7f4 约 6.0:1、对 --surface-3 #e9e9e3 约 5.7:1，满足 WCAG AA。
+     注：token 名沿用历史命名（--text-45），实际 alpha 为 0.68；改名会波及 TSX，故只调值。 */
+  --text-45: rgba(21, 22, 26, 0.68);
+  --muted: rgba(21, 22, 26, 0.68);
   --accent: #2f55d4;
   --accent-hover: #2445b4;
   --accent-2: #0f766e;
@@ -44,6 +46,12 @@
   --seal-border: rgba(47, 85, 212, 0.32);
   --seal-color: #2f55d4;
   --seal-bg: radial-gradient(circle at 30% 25%, rgba(47, 85, 212, 0.1), rgba(15, 118, 110, 0.03));
+  /* 深色固定表面上的文字色（灯箱、放大提示等叠加层在两套主题下都保持深底白字，
+     不能用 --solid-text：它在暗色主题下是深色，会造成深底深字不可读）。 */
+  --inverse-text: #ffffff;
+  /* 趋势海报预览容器底色：海报本身（TrendingPoster 内联色，导出用）恒为深海军蓝，
+     与页面主题无关，故两套主题取同值。 */
+  --poster-bg: #0b1020;
   --serif: 'Songti SC', 'Noto Serif SC', 'Source Han Serif SC', STSong, SimSun, serif;
   --sans:
     -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Hiragino Sans GB', 'Segoe UI',
@@ -63,6 +71,8 @@
   --line-strong: rgba(236, 238, 242, 0.18);
   --text: #edeef1;
   --text-70: rgba(237, 238, 241, 0.72);
+  /* 暗色侧实测：0.58 alpha 对 --surface #141519 约 5.9:1、对 --bg #0c0d0f 约 6.1:1，
+     已满足 WCAG AA，故暗色保持 0.58 不动。 */
   --text-45: rgba(237, 238, 241, 0.58);
   --muted: rgba(237, 238, 241, 0.58);
   --accent: #8ea8ff;

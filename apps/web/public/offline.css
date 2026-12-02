@@ -4,21 +4,25 @@
   --surface: #ffffff;
   --line: rgba(21, 22, 26, 0.1);
   --text: #15161a;
-  --text-45: rgba(21, 22, 26, 0.58);
+  /* 与 tokens.css 同步：0.68 alpha 保证对 --bg 的 WCAG AA 对比度（≥4.5:1）。 */
+  --text-45: rgba(21, 22, 26, 0.68);
   --accent: #2f55d4;
   --accent-soft: rgba(47, 85, 212, 0.07);
+  --solid-text: #ffffff;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0c0d0f;
-    --surface: #141519;
-    --line: rgba(236, 238, 242, 0.12);
-    --text: #edeef1;
-    --text-45: rgba(237, 238, 241, 0.58);
-    --accent: #8ea8ff;
-    --accent-soft: rgba(142, 168, 255, 0.12);
-  }
+/* 主题同步（T7）：改为跟随 <html data-theme>（由 offline.html 内联脚本按
+   localStorage['radar-theme'] 解析写入），变量值抄自 app/styles/tokens.css 暗色块；
+   原 prefers-color-scheme 块会在用户显式选浅色时误染暗色，故移除。 */
+[data-theme='dark'] {
+  --bg: #0c0d0f;
+  --surface: #141519;
+  --line: rgba(236, 238, 242, 0.1);
+  --text: #edeef1;
+  --text-45: rgba(237, 238, 241, 0.58);
+  --accent: #8ea8ff;
+  --accent-soft: rgba(142, 168, 255, 0.12);
+  --solid-text: #0a0c12;
 }
 
 * {
@@ -89,7 +93,7 @@ h1 {
 .btn.primary {
   border-color: transparent;
   background: var(--accent);
-  color: #fff;
+  color: var(--solid-text);
 }
 
 .hint {

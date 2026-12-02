@@ -1,4 +1,4 @@
-@media (max-width: 720px) {
+@media (max-width: 760px) {
   .maintain-columns {
     grid-template-columns: 1fr;
   }
@@ -234,7 +234,7 @@
   font-size: 0.85rem;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 760px) {
   .integration-generate {
     width: 100%;
     flex-direction: column;
@@ -360,11 +360,7 @@
   font-size: 14px;
 }
 
-.repo-meta {
-  color: var(--text-45);
-  font-family: var(--mono);
-  font-size: 11px;
-}
+/* .repo-meta 的完整定义统一在下方 Repo detail 段（display:flex 版本），此处不再重复定义。 */
 
 .repo-manage-main p {
   margin: 4px 0;
@@ -819,10 +815,8 @@
 }
 
 @media (max-width: 760px) {
-  .gem-grid {
-    grid-template-columns: 1fr;
-  }
-
+  /* .gem-grid 在 ≤760 的列数由原 1000 档规则实际接管（列分叉见下方 640 档收敛），
+     此处不再重复声明，避免与 1000/640 档自相矛盾。 */
   .gem-card {
     padding: 16px;
   }
@@ -878,11 +872,8 @@
   margin-bottom: 14px;
 }
 
-@media (max-width: 1000px) {
-  .gem-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
+/* 原 1000 档 `.gem-grid { repeat(2) }` 与基础声明完全相同、且反向遮蔽了 760 档声明，
+   属于死规则+断点自相矛盾，已删除；收敛后 .gem-grid 仅有基础 2 列与 ≤640 单列两档。 */
 
 @media (max-width: 640px) {
   .gem-grid {

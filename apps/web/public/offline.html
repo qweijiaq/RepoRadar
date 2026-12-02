@@ -5,6 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#2563eb" />
     <title>暂时离线 — RepoRadar</title>
+    <script>
+      // 主题同步：与 app 的 theme.js 同源，读 localStorage['radar-theme']（light/dark/auto），auto 时跟随系统偏好。
+      var m = 'auto'; try { m = localStorage.getItem('radar-theme') || 'auto'; } catch (e) {}
+      document.documentElement.dataset.theme = m === 'light' || m === 'dark' ? m : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    </script>
     <link rel="stylesheet" href="/offline.css" />
   </head>
   <body>

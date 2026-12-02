@@ -360,7 +360,7 @@
 .onboarding-item.done .onboarding-check {
   border-color: transparent;
   background: var(--success);
-  color: #fff;
+  color: var(--solid-text);
 }
 
 .onboarding-copy {
@@ -393,7 +393,7 @@
   margin: 0;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 760px) {
   .onboarding-list {
     grid-template-columns: 1fr;
   }
@@ -402,16 +402,6 @@
 .notice + .panel,
 .panel + .panel {
   margin-top: 22px;
-}
-
-.integration-head-actions,
-.opportunity-actions,
-.suggestion-feedback,
-.repo-toolbar-actions,
-.repo-row-actions,
-.gem-actions,
-.form-actions {
-  row-gap: 8px;
 }
 
 .update-panel {
@@ -737,7 +727,7 @@ input:not([type='hidden']):not([type='checkbox']):not([type='radio']):not([type=
   ):not([type='file']),
 select,
 textarea {
-  min-height: 34px;
+  min-height: 36px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--input-bg);

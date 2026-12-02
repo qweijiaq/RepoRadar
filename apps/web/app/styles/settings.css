@@ -374,10 +374,6 @@
   .settings-nav a[aria-current='true']::before {
     display: none;
   }
-
-  .panel[id] {
-    scroll-margin-top: 112px;
-  }
 }
 
 @media (max-width: 640px) {
@@ -862,12 +858,7 @@ details[open] > .advanced-summary::before {
   border-top: none;
 }
 
-.dependency-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
+/* .dependency-head 统一由 overrides.css 定义（导入顺序靠后，此前规则实际被完全遮蔽）。 */
 
 .triage-group + .triage-group {
   margin-top: 16px;

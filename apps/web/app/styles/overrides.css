@@ -1,3 +1,20 @@
+/* ── overrides.css 归属说明（T7 样式治理，2026-12-02）────────────────────
+ * 导入顺序：tokens → shell → components → settings → features → overrides → site。
+ * 本文件包含两类内容，均有意保留：
+ * 1. 页面级新组件库（notification-matrix、teams、library、trending、copilot、
+ *    admin、workbench 等），仅被对应 TSX 页面使用，不与基础文件重复。
+ * 2. 对基础层组件的「有意重定义 / 响应式增量」（同选择器、不同声明，靠导入顺序生效）：
+ *    - 顶部 ≤760 块（.site-header、.site-nav、.page、.hero、.feature、.feed-head、
+ *      .repo-grid、.llm-form、.subscription-form > .ui-select、.site-footer、
+ *      .collection-create、.trend-grid、.topic-bars li）：移动断点增量，非冗余。
+ *    - .dependency-list / .dependency-row / .dependency-head：依赖组件以此处为准；
+ *      settings.css 的 `.dependency-list > li` 仍以更高特异性生效于
+ *      workbench/maintain 页（该页 li 无 .dependency-row 类），两处并存是现状，
+ *      合并有视觉风险，待视觉回归窗口再收敛（见 T7 报告未决清单）。
+ *    - .icon-button、.search-trigger.compact、.theme-toggle.compact、.query-toast、
+ *      .trial-file-input、.workbench-*：本文件定基础，site.css ≤760 块加移动端增量。
+ * 完全同值同选择器的跨文件重复经脚本核查为 0 组；死规则清理见 T7 报告。 */
+
 @media (max-width: 760px) {
   .site-header {
     flex-wrap: wrap;
@@ -322,7 +339,7 @@
   min-width: 108px;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 760px) {
   .teams-layout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -998,7 +1015,7 @@
   background: linear-gradient(90deg, var(--accent), var(--accent-2));
 }
 
-@media (max-width: 720px) {
+@media (max-width: 760px) {
   .compare-picker-grid {
     grid-template-columns: 1fr;
   }
@@ -1364,7 +1381,7 @@
 .trending-preview {
   overflow-x: auto;
   border-radius: 18px;
-  background: #0b1020;
+  background: var(--poster-bg);
   padding: 12px;
 }
 
@@ -1386,7 +1403,7 @@
   overflow-x: auto;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 760px) {
   .trending-preview-scale {
     transform: scale(0.32);
     height: 500px;
@@ -1396,6 +1413,7 @@
 .trending-slide {
   display: grid;
   gap: 8px;
+  scroll-margin-top: 80px;
 }
 
 .trending-index {
@@ -1417,8 +1435,4 @@
 .trending-index a:hover {
   color: var(--text);
   border-color: var(--line-strong);
-}
-
-.trending-slide {
-  scroll-margin-top: 80px;
 }
