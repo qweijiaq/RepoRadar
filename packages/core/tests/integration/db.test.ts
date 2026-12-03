@@ -68,6 +68,7 @@ describe.skipIf(!hasTestDatabase)('database integration', () => {
       '0030_system_user',
       '0031_discovery_expansion',
       '0032_manifest_status_check',
+      '0033_feed_snapshot_costar',
     ])
   })
 

@@ -67,7 +67,8 @@ export function buildTasteProfile(options: BuildProfileOptions): TasteProfile {
     else if (repo.source === 'event') sourceCounts.events++
 
     for (const topic of repo.topics) topicCounts.set(topic, (topicCounts.get(topic) ?? 0) + weight)
-    if (repo.language) languageCounts.set(repo.language, (languageCounts.get(repo.language) ?? 0) + weight)
+    if (repo.language)
+      languageCounts.set(repo.language, (languageCounts.get(repo.language) ?? 0) + weight)
     if (repo.embedding && repo.embedding.length > 0) embeddings.push(repo.embedding)
   }
 
@@ -107,7 +108,10 @@ export function topicAffinity(profile: TasteProfile, topics: string[]): number {
   return clamp01(sum / topics.length)
 }
 
-export function isExcluded(profile: TasteProfile, repo: { topics: string[]; language: string | null }): boolean {
+export function isExcluded(
+  profile: TasteProfile,
+  repo: { topics: string[]; language: string | null },
+): boolean {
   if (repo.topics.some((topic) => profile.excludedTopics.includes(topic))) return true
   if (repo.language && profile.excludedLanguages.includes(repo.language)) return true
   return false
@@ -251,7 +255,9 @@ export function explainPersonalizedScore(
   const topic = topicAffinity(profile, repo.topics)
   const language = repo.language ? (profile.languageWeights[repo.language] ?? 0) : 0
   const affinity =
-    semantic !== null ? 0.5 * semantic + 0.35 * topic + 0.15 * language : 0.7 * topic + 0.3 * language
+    semantic !== null
+      ? 0.5 * semantic + 0.35 * topic + 0.15 * language
+      : 0.7 * topic + 0.3 * language
   const affinityWeight = 0.55
   const globalWeight = 0.45
   const total = clamp01(
@@ -283,19 +289,58 @@ export function personalizedScore(
   return explainPersonalizedScore(profile, repo, now, feedback, subscriptions).total
 }
 
+export const COSTAR_BOOST_MAX = 0.1
+export const COSTAR_MIN_SHARED = 20
+
+export function isCoStarEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.RADAR_CO_STAR === '1'
+}
+
+export function buildCoStarBoost(
+  matches: Iterable<[string, { sharedCount: number }]>,
+): Map<string, number> {
+  const entries = [...matches]
+  const boost = new Map<string, number>()
+  if (entries.length === 0) return boost
+  const counts = entries.map(([, match]) => {
+    const value = Number(match.sharedCount)
+    return Number.isFinite(value) ? Math.max(0, value) : 0
+  })
+  const max = Math.max(...counts)
+  if (!(max > 0)) return boost
+  entries.forEach(([fullName], index) => {
+    boost.set(fullName, round(clamp01((counts[index] ?? 0) / max), 4))
+  })
+  return boost
+}
+
+export type RankedRepo = EnrichedRepoRecord & {
+  score: number
+  scoreBreakdown: PersonalizedScoreBreakdown
+  coStarBoost?: number
+}
+
 export function rankForUser(
   profile: TasteProfile | null,
   repos: EnrichedRepoRecord[],
   now = Date.now(),
   feedback: FeedbackContext | null = null,
   subscriptions: Subscription[] = [],
-): Array<EnrichedRepoRecord & { score: number; scoreBreakdown: PersonalizedScoreBreakdown }> {
+  coStarBoost?: Map<string, number>,
+): RankedRepo[] {
   return repos
     .filter((repo) => repo.verdict !== 'skip')
     .map((repo) => {
       const scoreBreakdown = explainPersonalizedScore(profile, repo, now, feedback, subscriptions)
-      return { ...repo, score: scoreBreakdown.total, scoreBreakdown }
+      const raw = coStarBoost?.get(repo.fullName)
+      const boost = raw === undefined ? undefined : round(clamp01(raw) * COSTAR_BOOST_MAX, 4)
+      return {
+        ...repo,
+        score: scoreBreakdown.total,
+        scoreBreakdown,
+        ...(boost === undefined ? {} : { coStarBoost: boost }),
+      }
     })
     .filter((repo) => repo.score >= 0)
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => b.score + (b.coStarBoost ?? 0) - (a.score + (a.coStarBoost ?? 0)))
 }
