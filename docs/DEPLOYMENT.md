@@ -200,6 +200,31 @@ RADAR_SANDBOX_PIDS_LIMIT=1024
 - 改完 `.env` 要用 `docker compose up -d worker` 重建容器才会把新值写进容器环境，`docker compose restart` 不会重新读取 `env_file`。本地直接跑 `pnpm worker` 时改 shell 环境后重启进程即可。
 - 其余沙箱约束写在代码里不可配置：只读根文件系统、`--tmpfs /tmp` 固定 1 GB、`--ulimit nofile=1024:1024`、`--cap-drop ALL`、`no-new-privileges`。构建需要更大工作缓存时，调大 `--tmpfs` 需要改源码。
 
+### 依赖索引与 star 抓取预算
+
+两个发现信号源都跑在 worker 里，都需要常驻 worker 才会有数据：
+
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `RADAR_DEPS_INDEX` | 开（`1`） | 依赖索引。worker 每 10 分钟挑最多 20 个「无清单或超过 14 天」的仓库入队 `manifest-index`，每仓库最多 4 次 GitHub contents 请求。产物是 `repo_manifests`，驱动 feed 的「依赖重合」区块。设成 `0` 就整个关掉，feed 不再显示这一块。 |
+| `RADAR_CO_STAR` | 关（`0`） | 共同 star 者。开启后 worker 每 10 分钟挑最多 5 个仓库入队 `star-sample`，feed 卡片出现 co-star 证据，详情页出现「找相似」按钮。**首发默认关**：抓取走 GitHub core 配额，建议先在演示站打开观察一周调度与限流。 |
+| `RADAR_CO_STAR_SAMPLE` | `500` | 每次抓取的 stargazer 样本上限，按 100/页换算请求数（500 → 5 页），最大 3000。调大能提高共现信号质量，代价是配额消耗线性上升。 |
+| `RADAR_CO_STAR_BUDGET_RATIO` | `0.25` | star 抓取的每日预算比例。用 GitHub `/rate_limit` 返回的 core 剩余量乘这个比例得到当日可用的页数，用完即当天停止、UTC 零点恢复。多 worker / 多 token 部署时这是**每进程各自记账**的近似值，不是全局硬上限。 |
+
+启用顺序建议：
+
+1. 先只开 `RADAR_DEPS_INDEX=1`（默认就是开的），确认 `repo_manifests` 在涨、feed 依赖重合区块有数据；
+2. 确认 worker 常驻、GitHub token 有 `public_repo` 以上权限、`/rate_limit` 还能正常返回；
+3. 再开 `RADAR_CO_STAR=1`，观察 `/ops` 与 worker 日志里的 star 抓取是否触发 403/次级限流；
+4. 稳定后再考虑上调 `RADAR_CO_STAR_SAMPLE`，或把 `RADAR_CO_STAR_BUDGET_RATIO` 提到 0.3–0.4。
+
+注意几点：
+
+- 两个信号源都依赖**常驻 worker**。`RADAR_INLINE_JOBS` 在 Web 进程里跑任务时不会定期调度这些后台任务，频道会一直是空的。
+- 预算耗尽时 worker 会写 `app_settings['costar.deferredUntil']`，当天不再入队 star-sample，但其它后台任务不受影响；手动「找相似」被预算拒绝只降级为「用已有样本求交集」，不写这个标记。
+- `repo_stargazers` 和 `app_settings` 里的 `costar.samples.fetched` / `costar.budget` 必须成对清理。只清表会让 worker 认为样本仍然新鲜而不再补抓，出现「表空但账本新鲜」的长期空窗；`pnpm radar demo-seed` 的重置段已经按这条规则处理演示数据。
+- 依赖重合是**跨用户**聚合的：`repo_manifests` 只按仓库名索引，谁维护该项目就在自己的 feed 里看到重合候选。因此多用户部署下，某个用户维护的私有仓库名可能以候选形式出现在其他用户的 feed 里。推荐单用户或可信团队内部使用；需要严格隔离时按实例拆分部署。
+
 ### 安全告警
 
 **docker.sock 等于宿主机 root。** worker 容器挂载 `/var/run/docker.sock` 后，worker 内的任意代码都可以直接指挥宿主机的 Docker daemon：创建特权容器、挂载宿主根文件系统、读取其他容器的环境变量和卷、停止或篡改数据库。这条路径**不受**沙箱容器本身的任何限制（非 root UID、`--cap-drop ALL`、只读根文件系统都只作用于沙箱子容器）。任何能写入 worker 进程的攻击（依赖投毒、被入侵的任务载荷、暴露的 worker 调试口）在效果上都等同于拿到宿主机 root。因此：

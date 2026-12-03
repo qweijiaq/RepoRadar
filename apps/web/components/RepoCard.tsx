@@ -98,6 +98,12 @@ export function RepoCard({ repo, showScore = false, breakdown, feedback, starred
                 <span>{signedPercent(breakdown.adjustments.total)}</span>
               </li>
             ) : null}
+            {breakdown.coStar ? (
+              <li>
+                <span>共同 star 者加成（只影响排序）</span>
+                <span>{signedPercent(breakdown.coStar)}</span>
+              </li>
+            ) : null}
           </ul>
           <p className="muted small">评分版本 {breakdown.version}；总分 {percent(breakdown.total)}</p>
         </details>

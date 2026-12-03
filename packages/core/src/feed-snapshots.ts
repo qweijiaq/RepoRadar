@@ -17,7 +17,7 @@ import { SCORING_VERSION } from './versions.js'
 /** 一次预计算保留多少个排名结果，作为「加载更多」的上限。 */
 export const FEED_SNAPSHOT_LIMIT = 300
 
-/** 超过这个时间的快照视为过期，页面会回退到实时排名并触发重建。 */
+/** 超过这个时间的快照视为过期，页面会回退到实时排名；快照由 worker 周期产出，web 只读。 */
 export const FEED_SNAPSHOT_MAX_AGE_MINUTES = 60
 
 /** 快照结构版本；修改 ids 语义或排序输入时需要递增。 */

@@ -43,7 +43,6 @@ import {
   recordFeedImpressions,
   radarPersona,
   rankForUser,
-  refreshFeedSnapshot,
   risingRepos,
   warmRepoTranslations,
   type FeedOpportunity,
@@ -69,9 +68,6 @@ import { RefreshFeedButton } from './refresh-button'
 import { createRadarShareAction } from './share-action'
 
 export const dynamic = 'force-dynamic'
-
-// 同一用户短时间内只触发一次快照重建。
-const snapshotRefreshing = new Set<number>()
 
 interface FeedFilters {
   verified: boolean
@@ -212,6 +208,7 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
   const returnTo = isLibrary ? '/feed?tab=library' : `/feed?seed=${seed}`
   const opportunityReturnTo = `${returnTo}#radar-opportunities`
   const gemReturnTo = `${returnTo}#radar-gems`
+  const depsReturnTo = `${returnTo}#radar-deps`
   const pool = getPool()
   const githubToken = (await resolveGithubToken(session))?.token ?? null
   // 先取用户画像，才能把向量相似度下推到 pgvector，避免把 500×1536 个浮点数传到应用层。
@@ -272,14 +269,15 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
   let coStarEvidence = new Map<string, CoStarEvidence>()
   if (snapshotPage && snapshot) {
     // 快照已按分数和多样性排好序；这里只补算当前页的分数明细，保持快照顺序。
-    coStarEvidence = isLibrary ? new Map() : snapshot.coStarEvidence
+    // 加成取自快照自带的证据，不额外查询，工具库的分数明细和证据 chip 也因此可用。
+    coStarEvidence = snapshot.coStarEvidence
     const scored = rankForUser(
       profile,
       snapshotPage,
       Date.now(),
       context,
       subscriptions,
-      buildCoStarBoost(coStarEvidence),
+      buildCoStarBoost(snapshot.coStarEvidence),
     )
     const byName = new Map(scored.map((repo) => [repo.fullName, repo]))
     diversified = snapshotPage
@@ -289,13 +287,10 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
   }
   // 快照缺失、过期，或者页面上的项全被反馈过滤掉时，回退到实时排名。
   if (diversified.length === 0) {
-    // 工具库视图不加载 co-star 证据（每次渲染一条额外查询，收益低）。
-    coStarEvidence = isLibrary
-      ? new Map()
-      : await loadCoStarEvidence(
-          userId,
-          filteredRepos.map((repo) => repo.fullName),
-        ).catch(() => new Map<string, CoStarEvidence>())
+    coStarEvidence = await loadCoStarEvidence(
+      userId,
+      filteredRepos.map((repo) => repo.fullName),
+    ).catch(() => new Map<string, CoStarEvidence>())
     diversified = diversifyRanking(
       rankForUser(
         profile,
@@ -307,18 +302,6 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
       ),
       { limit: pageLimit },
     )
-    // 先按实时排名渲染，响应结束后补一个快照给下次请求用；
-    // 加成由 refreshFeedSnapshot 内部按 env 计算，与 worker 口径一致。
-    if (plainFeed && profile && profile.starredCount > 0 && !snapshotRefreshing.has(userId)) {
-      snapshotRefreshing.add(userId)
-      after(async () => {
-        try {
-          await refreshFeedSnapshot(pool, userId)
-        } finally {
-          snapshotRefreshing.delete(userId)
-        }
-      })
-    }
   }
   const groups = groupByProfileTopic(diversified, profile, {
     maxGroups: isLibrary ? 12 : 4,
@@ -1023,6 +1006,12 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
                         <Link className="btn small" href={`/r/${candidate.repoFullName}`}>
                           看项目
                         </Link>
+                        <FeedDismissButton
+                          itemKey={candidate.repoFullName}
+                          kind="dependency"
+                          returnTo={depsReturnTo}
+                          label="忽略"
+                        />
                       </div>
                     </article>
                   ))}

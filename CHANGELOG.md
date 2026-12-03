@@ -7,11 +7,24 @@
 
 ### Added
 
+- **反向依赖发现**（`RADAR_DEPS_INDEX`，默认开）：worker 从维护项目和已收录仓库的
+  `package.json` / `pyproject.toml` / `go.mod` / `Cargo.toml` 提取运行依赖写入 `repo_manifests`，
+  feed 新增「依赖重合」区块，列出与你维护项目重合 ≥3 个库的仓库并给出「依赖 N 个相同库」证据。
+- **共同 star 者**（`RADAR_CO_STAR`，首发默认关）：按曝光驱动抓取 stargazers 样本（默认 500，
+  受每日 GitHub 配额 25% 的预算闸门约束），feed 卡片展示「与 M 个你 star 过的仓库共享 K 个
+  star 者」（K≥20），仓库详情页新增「找相似（共同 star 者）」实时精算按钮。
 - Playwright e2e 新增写流程覆盖（`e2e/write-flows.spec.ts`）：feed 收藏 toggle、
   设置页外观持久化、任务入队后状态在任务中心可见。
 
 ### Changed
 
+- `pnpm radar demo-seed` 补齐两个新信号源的演示数据：3 个仓库的项目清单（共享 react / zod /
+  next）、25 个共同 star 者（刚好过 20 的门槛），以及 `demo-radar` 的 10 条 `user_stars`（含
+  `colinhacks/zod`，让 feed 的 co-star 证据非空），并在重置段成对清理 `repo_stargazers` 与
+  `costar.samples.fetched` / `costar.budget` / `costar.deferredUntil`，避免「表空但账本新鲜」。
+  `.env.example` 补 `RADAR_DEPS_INDEX`、`RADAR_CO_STAR`、`RADAR_CO_STAR_SAMPLE`、
+  `RADAR_CO_STAR_BUDGET_RATIO`；新增 `e2e/discovery-extras.spec.ts` 覆盖依赖重合证据 chip 与
+  详情页「找相似」。
 - 文档与实现对齐：`.env.example` 补齐 `POSTGRES_PASSWORD`、`GITHUB_API_BASE`、
   `AUTH_DEV_MODE`、`RADAR_MCP_USER`、`RADAR_USER_JOB_CONCURRENCY`、`DISCOVERY_AUTO` 与
   GitHub OAuth 环境变量凭据（并注明 `POSTGRES_PASSWORD` 与 `DATABASE_URL` 必须联动的坑）；
@@ -27,6 +40,11 @@
 
 ### Fixed
 
+- feed 快照改为单一写入方：Web 不再在 `after()` 里回写快照，只读 worker 周期产出的结果，
+  快照 miss 时直接用实时排序渲染；co-star 加成作为「共同 star 者加成（只影响排序）」一行进
+  `scoreBreakdown`，卡片分数明细能解释排序原因；`/ops` 新增 co-star 预算日耗、star 样本覆盖
+  仓库数与项目清单状态分布，`JOB_KIND_LABEL` 补 `manifest-index` / `star-sample` 中文名。
+- 依赖重合区块的每张卡片新增「忽略」按钮（复用 feed 现有 dismiss 动作与 `feed_dismissals`）。
 - 沙箱执行依赖升级时严格校验包名与版本号并做 shell 转义，恶意仓库元数据无法再注入构建命令。
 - 登录后的重定向只接受站内路径，堵住 `//evil.example` 这类开放重定向；`/api/metrics` 的
   令牌比对改为常数时间，减少计时侧信道。

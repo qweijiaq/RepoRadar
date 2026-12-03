@@ -185,6 +185,7 @@ export interface PersonalizedScoreBreakdown {
     affinity: number
     global: number
   }
+  coStar?: number
 }
 
 /**
@@ -337,7 +338,7 @@ export function rankForUser(
       return {
         ...repo,
         score: scoreBreakdown.total,
-        scoreBreakdown,
+        scoreBreakdown: boost === undefined ? scoreBreakdown : { ...scoreBreakdown, coStar: boost },
         ...(boost === undefined ? {} : { coStarBoost: boost }),
       }
     })

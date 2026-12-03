@@ -100,6 +100,20 @@ describe('rankForUser co-star 加成', () => {
     expect(boosted.find((repo) => repo.fullName === 'acme/alpha')!.coStarBoost).toBeUndefined()
   })
 
+  it('加成同时写入 scoreBreakdown.coStar，主分不变', () => {
+    const plain = rankForUser(profile, repos(), NOW)
+    const boosted = rankForUser(profile, repos(), NOW, null, [], new Map([['acme/delta', 1]]))
+
+    const delta = boosted.find((repo) => repo.fullName === 'acme/delta')!
+    expect(delta.scoreBreakdown.coStar).toBeCloseTo(COSTAR_BOOST_MAX, 4)
+    expect(delta.scoreBreakdown.coStar).toBe(delta.coStarBoost)
+    expect(delta.scoreBreakdown.total).toBe(delta.score)
+    expect(delta.score).toBe(plain.find((repo) => repo.fullName === 'acme/delta')!.score)
+
+    const alpha = boosted.find((repo) => repo.fullName === 'acme/alpha')!
+    expect(alpha.scoreBreakdown.coStar).toBeUndefined()
+  })
+
   it('高 boost 可在同一基础分档内把候选提前', () => {
     const plain = rankForUser(profile, repos(), NOW)
     expect(plain.map((repo) => repo.fullName).slice(1, 3)).toEqual(['acme/beta', 'acme/gamma'])

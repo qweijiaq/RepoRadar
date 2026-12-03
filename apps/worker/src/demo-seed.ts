@@ -1,7 +1,12 @@
 import {
   addSubscription,
   buildTasteProfile,
+  COSTAR_BUDGET_KEY,
+  COSTAR_DEFERRED_KEY,
+  COSTAR_FETCHED_KEY,
   ensureUser,
+  saveManifest,
+  saveStargazerSamples,
   setFeedback,
   updateEnrichment,
   upsertRepo,
@@ -135,14 +140,63 @@ const DEMO_REPOS: DemoRepo[] = [
   },
 ]
 
+/**
+ * 依赖重合演示数据：3 个仓库的项目清单。
+ * demo 用户维护 `shadcn-ui/ui`，它和 `vercel/next.js` 共享 react / zod / next 三个运行依赖，
+ * 因此 feed 的「依赖重合」区块会出现「依赖 3 个相同库」；`tailwindlabs/tailwindcss` 只共享
+ * 一个（npm:zod），被 minOverlap=3 过滤掉，用来演示「重合不足不展示」。
+ */
+const DEMO_MANIFESTS: { fullName: string; deps: string[] }[] = [
+  { fullName: 'shadcn-ui/ui', deps: ['npm:react', 'npm:zod', 'npm:next', 'npm:tailwindcss'] },
+  { fullName: 'vercel/next.js', deps: ['npm:react', 'npm:zod', 'npm:next', 'npm:typescript'] },
+  { fullName: 'tailwindlabs/tailwindcss', deps: ['npm:zod', 'npm:jiti', 'npm:lightningcss'] },
+]
+
+/**
+ * 共同 star 者演示样本：25 个虚构登录名同时 star 了 `colinhacks/zod` 和 `vercel/next.js`，
+ * 刚好过 COSTAR_MIN_SHARED(20) 门槛，详情页「找相似」和 feed 的 co-star 证据都有数据。
+ * 用固定前缀，删除时可以和真实抓取的样本区分开。
+ *
+ * feed 的证据还需要 demo-radar 自己有 star：见下面 DEMO_USER_STARS。
+ */
+const COSTAR_DEMO_PREFIX = 'costar-demo-'
+const COSTAR_SHARED_LOGINS = Array.from(
+  { length: 25 },
+  (_, index) => `${COSTAR_DEMO_PREFIX}${String(index + 1).padStart(2, '0')}`,
+)
+const COSTAR_SAMPLE_REPOS = ['colinhacks/zod', 'vercel/next.js']
+
+/**
+ * demo-radar 的 10 条 star：首条是共同 star 者的样本侧，让 `vercel/next.js` 作为候选算出
+ * 25 个共同 star 者；`vercel/next.js` 必须留在候选侧，交集查询会排除用户已 star 的候选。
+ * 其余 9 条用池外仓库，避免把演示池仓库标成「已 star」而从隐藏宝石里整批排除。
+ */
+const DEMO_USER_STARS = [
+  'colinhacks/zod',
+  'facebook/react',
+  'microsoft/TypeScript',
+  'nodejs/node',
+  'denoland/deno',
+  'vitejs/vite',
+  'rust-lang/rust',
+  'golang/go',
+  'kubernetes/kubernetes',
+  'redis/redis',
+]
+
 export interface DemoSeedResult {
   repos: number
   user: string
   projects: number
+  manifests: number
+  stargazers: number
+  userStars: number
 }
 
 /**
- * 幂等演示数据：仓库、star 快照、demo 用户画像、收藏、订阅和两个「维护中」项目。
+ * 幂等演示数据：仓库、star 快照、demo 用户画像、收藏、订阅和两个「维护中」项目，
+ * 外加三个发现信号源的样本——3 个仓库的项目清单（依赖重合）、25 个共同 star 者（co-star）
+ * 和 demo 用户的 10 条 star 记录（让 co-star 交集有输入）。
  * 只用于自托管 demo / 截图，不代表真实归属。
  */
 export async function runDemoSeed(pool: DbPool): Promise<DemoSeedResult> {
@@ -186,13 +240,16 @@ export async function runDemoSeed(pool: DbPool): Promise<DemoSeedResult> {
     )
   }
 
+  const manifestCount = await seedManifests(pool)
+  const stargazerCount = await seedStargazers(pool)
+
   const userId = await ensureUser(pool, {
     login: 'demo-radar',
     displayName: 'Demo Radar',
     avatarUrl: null,
     githubId: 999001,
   })
-
+  const userStarCount = await seedUserStars(pool, userId)
   const profile = buildTasteProfile({
     starred: DEMO_REPOS.map((repo) => ({
       topics: repo.topics,
@@ -215,5 +272,90 @@ export async function runDemoSeed(pool: DbPool): Promise<DemoSeedResult> {
     await upsertUserProject(pool, userId, repoFullName, { source: 'owned', active: true })
   }
 
-  return { repos: DEMO_REPOS.length, user: 'demo-radar', projects: projects.length }
+  return {
+    repos: DEMO_REPOS.length,
+    user: 'demo-radar',
+    projects: projects.length,
+    manifests: manifestCount,
+    stargazers: stargazerCount,
+    userStars: userStarCount,
+  }
+}
+
+/**
+ * 写入 demo-radar 的 10 条 star 记录（幂等），返回写入条数。
+ * 必须包含 `colinhacks/zod`（共同 star 者的样本侧），且**不能**包含 `vercel/next.js`——
+ * 交集查询会排除用户已 star 的候选仓库，两边都 star 会让 feed 的 co-star 证据落空。
+ */
+async function seedUserStars(pool: DbPool, userId: number): Promise<number> {
+  await pool.query(
+    `INSERT INTO user_stars (user_id, repo_full_name, starred_at)
+     SELECT $1::bigint, name, now() FROM unnest($2::text[]) AS name
+     ON CONFLICT (user_id, repo_full_name) DO NOTHING`,
+    [userId, DEMO_USER_STARS],
+  )
+  return DEMO_USER_STARS.length
+}
+
+/**
+ * 清理 T7/T8 遗留的 co-star 状态后重新写入演示样本。
+ *
+ * `repo_stargazers` 和 `app_settings` 里的 `costar.samples.fetched` / `costar.budget` /
+ * `costar.deferredUntil` 必须成对重置：只清表会让 worker 依据账本里的抓取时间判定「样本新鲜」
+ * 而不再补抓，出现「表空但账本新鲜」的长期空窗；只清账本又会让已抓过的仓库立刻重新排队。
+ * 这里只动演示前缀的行和演示仓库的账本条目，不碰真实抓取的数据，保证 demo-seed 可重复执行。
+ */
+async function resetDemoCostarState(pool: DbPool): Promise<void> {
+  await pool.query(`DELETE FROM repo_stargazers WHERE stargazer_login LIKE $1`, [
+    `${COSTAR_DEMO_PREFIX}%`,
+  ])
+  await pool.query(
+    `DELETE FROM co_star_cache WHERE repo_a = ANY($1::text[]) OR repo_b = ANY($1::text[])`,
+    [COSTAR_SAMPLE_REPOS],
+  )
+  // 当日预算与延迟标记是全局计数器，重置演示数据时一并清掉，避免「昨天耗尽」的状态残留。
+  await pool.query(`DELETE FROM app_settings WHERE key = ANY($1::text[])`, [
+    [COSTAR_BUDGET_KEY, COSTAR_DEFERRED_KEY],
+  ])
+  // 逐仓库的抓取账本只摘掉演示仓库那几条，其余仓库保持不变。
+  await pool.query(
+    `UPDATE app_settings
+     SET value = COALESCE(value - $2::text[], '{}'::jsonb), updated_at = now()
+     WHERE key = $1`,
+    [COSTAR_FETCHED_KEY, COSTAR_SAMPLE_REPOS],
+  )
+}
+
+/** 写入 3 个仓库的项目清单（幂等 upsert），返回写入条数。 */
+async function seedManifests(pool: DbPool): Promise<number> {
+  for (const manifest of DEMO_MANIFESTS) {
+    // content_hash 用确定性字符串：同一份演示数据重复执行不会因为哈希变化触发额外抓取。
+    await saveManifest(
+      pool,
+      manifest.fullName,
+      [...manifest.deps].sort(),
+      `demo-seed:${manifest.deps.length}`,
+      'ok',
+    )
+  }
+  return DEMO_MANIFESTS.length
+}
+
+/**
+ * 写入共同 star 者交叉样本（幂等 upsert），返回写入的样本行数。
+ * 不写 co_star_cache：让首次查询自己算一遍并落缓存，更接近真实冷启动路径。
+ */
+async function seedStargazers(pool: DbPool): Promise<number> {
+  await resetDemoCostarState(pool)
+  // starred_at 取当前时间：`listReposNeedingSamples` 按「样本最新 star 时间 vs 账本抓取时间」
+  // 判新鲜度，用旧时间会让 worker 立刻把这几个演示仓库重新排队抓取。
+  const starredAt = new Date().toISOString()
+  for (const fullName of COSTAR_SAMPLE_REPOS) {
+    await saveStargazerSamples(
+      pool,
+      fullName,
+      COSTAR_SHARED_LOGINS.map((login) => ({ login, starredAt })),
+    )
+  }
+  return COSTAR_SAMPLE_REPOS.length * COSTAR_SHARED_LOGINS.length
 }

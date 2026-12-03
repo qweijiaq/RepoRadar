@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import {
   loadAlertLog,
+  loadDiscoveryMetrics,
   loadLlmPrices,
   loadOpsConfig,
   listAdminUserOverview,
@@ -33,6 +34,8 @@ const JOB_KIND_LABEL: Record<string, string> = {
   'repo-verify': '仓库验证',
   'watch-run': '关注扫描',
   'repo-patch': '仓库补丁',
+  'manifest-index': '项目清单索引',
+  'star-sample': '共同 star 者采样',
 }
 
 function bytes(value: number): string {
@@ -61,6 +64,7 @@ export default async function OpsPage({ searchParams }: OpsPageProps) {
     failureReasons,
     llmPrices,
     usageByModel,
+    discovery,
   ] = await Promise.all([
       loadOpsMetrics(pool),
       loadRecentFailures(pool),
@@ -72,6 +76,7 @@ export default async function OpsPage({ searchParams }: OpsPageProps) {
       loadJobFailureReasons(pool, 30, 8),
       loadLlmPrices(pool),
       loadUsageByModel(pool, 30),
+      loadDiscoveryMetrics(pool),
     ])
 
   const pricedUsage = priceUsage(usageByModel, llmPrices)
@@ -112,6 +117,15 @@ export default async function OpsPage({ searchParams }: OpsPageProps) {
         <span>今日 tokens {metrics.llmTokensToday}</span>
         <span>数据库 {bytes(metrics.dbSizeBytes)}</span>
         <span>心跳超时任务 {metrics.staleRunningJobs}</span>
+        <span>
+          co-star 预算日耗 {discovery.coStarBudgetUsed} 页
+          {discovery.coStarBudgetDate ? `（${discovery.coStarBudgetDate}）` : ''}
+        </span>
+        <span>star 样本仓库 {discovery.starSampleRepos}</span>
+        <span>
+          项目清单 ok {discovery.manifestsOk} · 无清单 {discovery.manifestsNoManifest} · 失败{' '}
+          {discovery.manifestsFailed}
+        </span>
       </div>
 
       <section className="panel" id="prometheus">

@@ -34,6 +34,7 @@
 - **Maintainer weekly**: health, dependency upgrades and issue/PR triage in one report, backed by real lockfiles, npm/PyPI/Go/crates.io and OSV.
 - **Recommendation library**: every historical suggestion is grouped by repository with adopted, rejected and pending states.
 - **Daily radar**: opportunity cards, hidden gems and a tool library as a secondary entry point.
+- **Real-signal discovery**: reverse dependency matching ("shares N libraries with your project") and co-stargazer similarity ("shares K stargazers with M repos you starred"), both derived from GitHub data instead of model calls.
 
 ## How it compares
 

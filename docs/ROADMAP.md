@@ -67,6 +67,12 @@
 - **通知渠道**：邮件已有；增加 webhook（Slack / 飞书 / Telegram）和每日/每周定时摘要。
 - Feed 增加「依赖健康」面板，digest 增加「你的依赖发生了什么」。
 
+已完成的前置（发现扩展，`RADAR_DEPS_INDEX` / `RADAR_CO_STAR`）：
+
+- [x] **反向依赖发现**：`repo_manifests` 索引运行依赖，feed 展示「依赖 N 个相同库」的证据与候选。
+- [x] **共同 star 者**：`repo_stargazers` 样本交集 + `co_star_cache`，feed 证据与详情页「找相似」。
+- [ ] 依赖健康可以在同一份 `repo_manifests` 上继续做：把当前版本号接进 OSV / release 摘要，而不用再抓一次清单。
+
 验收：订阅一个依赖仓库，能收到一次真实的 release 摘要推送。
 
 ## 六、M8：规模化与团队（3 周+）
