@@ -2,6 +2,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { DbPool } from '../../src/db.js'
 import {
   COSTAR_BUDGET_KEY,
+  COSTAR_DEFERRED_KEY,
+  coStarExact,
   isCostarDeferred,
   listReposNeedingSamples,
   sampleStargazers,
@@ -160,6 +162,26 @@ describe.skipIf(!hasTestDatabase)('co-star samples integration', () => {
     )
     expect(Number(rows[0]?.value.used ?? 0)).toBe(0)
     expect(await isCostarDeferred(pool)).toBe(true)
+  })
+
+  it('手动 coStarExact 被预算拒绝时不写 costar.deferredUntil，后台调度不受影响', async () => {
+    if (!pool) throw new Error('pool 未初始化')
+    // WHY 预算拒绝 = /rate_limit 返回 0 额度；此时不应消耗抓取请求，也不应把全局延后标记落库
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      expect(String(input)).toContain('/rate_limit')
+      return rateLimitResponse(0)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const pairs = await coStarExact(pool, 'acme/a', { token: 'ghp_test', today: '2026-12-03' })
+
+    expect(pairs).toEqual([])
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const { rows } = await pool.query(`SELECT 1 FROM app_settings WHERE key = $1`, [
+      COSTAR_DEFERRED_KEY,
+    ])
+    expect(rows).toEqual([])
+    expect(await isCostarDeferred(pool)).toBe(false)
   })
 
   it('预算内抓取按实际页数记账并写入样本', async () => {

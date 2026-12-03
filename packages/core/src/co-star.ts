@@ -369,6 +369,62 @@ async function loadSampleCounts(pool: DbPool, repos: string[]): Promise<Map<stri
   return counts
 }
 
+async function intersectSamples(
+  pool: DbPool,
+  target: string,
+  limit: number,
+): Promise<CoStarPair[]> {
+  const { rows } = await pool.query<{ repo_full_name: string; shared: string }>(
+    `SELECT s2.repo_full_name, count(*) AS shared
+     FROM repo_stargazers s1
+     JOIN repo_stargazers s2 ON s1.stargazer_login = s2.stargazer_login
+     WHERE s1.repo_full_name = $1 AND s2.repo_full_name <> $1
+     GROUP BY s2.repo_full_name
+     ORDER BY shared DESC, s2.repo_full_name
+     LIMIT $2`,
+    [target, limit],
+  )
+  if (rows.length === 0) return []
+  const others = rows.map((row) => row.repo_full_name)
+  const samples = await loadSampleCounts(pool, [target, ...others])
+  const targetSample = samples.get(target) ?? 0
+  return rows.map((row) => ({
+    repoFullName: row.repo_full_name,
+    sharedCount: Number(row.shared),
+    samplePairs: Math.min(targetSample, samples.get(row.repo_full_name) ?? 0),
+  }))
+}
+
+async function upsertCoStarPairs(
+  pool: DbPool,
+  target: string,
+  pairs: CoStarPair[],
+): Promise<void> {
+  if (pairs.length === 0) return
+  const repoA: string[] = []
+  const repoB: string[] = []
+  for (const pair of pairs) {
+    const [a, b] = orderedPair(target, pair.repoFullName)
+    repoA.push(a)
+    repoB.push(b)
+  }
+  await pool.query(
+    `INSERT INTO co_star_cache (repo_a, repo_b, shared_count, sample_pairs, computed_at)
+     SELECT t.a, t.b, t.shared, t.pairs, now()
+     FROM unnest($1::text[], $2::text[], $3::int[], $4::int[]) AS t(a, b, shared, pairs)
+     ON CONFLICT (repo_a, repo_b) DO UPDATE
+     SET shared_count = EXCLUDED.shared_count,
+         sample_pairs = EXCLUDED.sample_pairs,
+         computed_at = EXCLUDED.computed_at`,
+    [
+      repoA,
+      repoB,
+      pairs.map((pair) => pair.sharedCount),
+      pairs.map((pair) => pair.samplePairs),
+    ],
+  )
+}
+
 export async function coStarForRepo(
   pool: DbPool,
   repo: string,
@@ -401,51 +457,90 @@ export async function coStarForRepo(
       }))
   }
 
-  const { rows } = await pool.query<{ repo_full_name: string; shared: string }>(
-    `SELECT s2.repo_full_name, count(*) AS shared
-     FROM repo_stargazers s1
-     JOIN repo_stargazers s2 ON s1.stargazer_login = s2.stargazer_login
-     WHERE s1.repo_full_name = $1 AND s2.repo_full_name <> $1
-     GROUP BY s2.repo_full_name
-     ORDER BY shared DESC, s2.repo_full_name
-     LIMIT $2`,
-    [target, COSTAR_CACHE_MAX_ROWS],
-  )
-  if (rows.length === 0) return []
+  const pairs = await intersectSamples(pool, target, COSTAR_CACHE_MAX_ROWS)
+  if (pairs.length === 0) return []
 
-  const others = rows.map((row) => row.repo_full_name)
-  const samples = await loadSampleCounts(pool, [target, ...others])
-  const targetSample = samples.get(target) ?? 0
-  const pairs = rows.map((row) => ({
-    repoFullName: row.repo_full_name,
-    sharedCount: Number(row.shared),
-    samplePairs: Math.min(targetSample, samples.get(row.repo_full_name) ?? 0),
-  }))
-
-  const repoA: string[] = []
-  const repoB: string[] = []
-  for (const pair of pairs) {
-    const [a, b] = orderedPair(target, pair.repoFullName)
-    repoA.push(a)
-    repoB.push(b)
-  }
-  await pool.query(
-    `INSERT INTO co_star_cache (repo_a, repo_b, shared_count, sample_pairs, computed_at)
-     SELECT t.a, t.b, t.shared, t.pairs, now()
-     FROM unnest($1::text[], $2::text[], $3::int[], $4::int[]) AS t(a, b, shared, pairs)
-     ON CONFLICT (repo_a, repo_b) DO UPDATE
-     SET shared_count = EXCLUDED.shared_count,
-         sample_pairs = EXCLUDED.sample_pairs,
-         computed_at = EXCLUDED.computed_at`,
-    [
-      repoA,
-      repoB,
-      pairs.map((pair) => pair.sharedCount),
-      pairs.map((pair) => pair.samplePairs),
-    ],
-  )
+  await upsertCoStarPairs(pool, target, pairs)
 
   return pairs.filter((pair) => pair.sharedCount >= minShared).slice(0, limit)
+}
+
+export const COSTAR_EXACT_MAX_PAGES = 30
+export const COSTAR_EXACT_MAX_STARGAZERS = 3000
+
+export interface CoStarExactOptions {
+  maxStargazers?: number
+  maxPages?: number
+}
+
+function boundedInt(value: number | undefined, fallback: number, cap: number): number {
+  if (value === undefined || !Number.isFinite(value)) return fallback
+  const floored = Math.floor(value)
+  if (floored < 0) return fallback
+  return Math.min(cap, floored)
+}
+
+export async function coStarExact(
+  pool: DbPool,
+  repo: string,
+  input: CoStarExactOptions & { token?: string | null; today?: string } = {},
+): Promise<CoStarPair[]> {
+  const target = normalizeRepo(repo)
+  if (!target) return []
+  const maxPages = boundedInt(input.maxPages, COSTAR_EXACT_MAX_PAGES, COSTAR_EXACT_MAX_PAGES)
+  const maxStargazers = boundedInt(
+    input.maxStargazers,
+    COSTAR_EXACT_MAX_STARGAZERS,
+    COSTAR_EXACT_MAX_STARGAZERS,
+  )
+  const limit = Math.min(maxPages * 100, maxStargazers)
+  const today = input.today ?? todayKey()
+
+  if (limit > 0) {
+    const remaining = await fetchRateLimitRemaining(input.token ?? null)
+    const quota = remaining ?? COSTAR_FALLBACK_QUOTA
+    const budget = computeDailyBudget(quota, costarBudgetRatio())
+    const pages = Math.min(maxPages, Math.ceil(limit / 100), budget)
+    if (pages > 0) {
+      const admission = await admitStargazerPages(pool, { pages, budget, today })
+      if (admission.allowed) {
+        const fetchLimit = Math.min(limit, pages * 100)
+        await fetchExactSamples(pool, target, input.token ?? null, fetchLimit, pages, today)
+      }
+      // WHY 手动「找相似」被预算拒绝时只按 deferred 语义降级（跳过抓取、用已有样本求交集），
+      // 不写 costar.deferredUntil：该标记是后台 star-sample 调度的全局开关，
+      // 一次用户点击不应让 worker 停摆到次日零点。
+    }
+  }
+
+  const pairs = await intersectSamples(pool, target, COSTAR_CACHE_MAX_ROWS)
+  if (pairs.length === 0) return []
+  await upsertCoStarPairs(pool, target, pairs)
+  return pairs
+}
+
+async function fetchExactSamples(
+  pool: DbPool,
+  target: string,
+  token: string | null,
+  limit: number,
+  pages: number,
+  today: string,
+): Promise<void> {
+  const fetched = await fetchStargazers(token, target, limit).catch(
+    async (error: unknown): Promise<StargazerSample[]> => {
+      await settleStargazerPages(pool, { unusedPages: pages, today })
+      if (error instanceof GitHubApiError && error.status === 404) {
+        await markStarSampleUnavailable(pool, target)
+      }
+      throw error
+    },
+  )
+  const usedPages = fetched.length === 0 ? 0 : Math.ceil(fetched.length / 100)
+  await settleStargazerPages(pool, { unusedPages: Math.max(0, pages - usedPages), today })
+  if (fetched.length === 0) return
+  await saveStargazerSamples(pool, target, fetched)
+  await recordStarSampleFetch(pool, target)
 }
 
 export interface CoStarUserOptions {
