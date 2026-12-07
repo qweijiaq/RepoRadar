@@ -1,7 +1,17 @@
 import Link from 'next/link'
 import { SiteBrand } from '@/components/SiteBrand'
 import { ThemeToggle } from '@/components/ThemeToggle'
+import { HeaderScrollState } from '@/components/HeaderScrollState'
+import { PublicMobileNav } from './public-mobile-nav'
 import { GITHUB_URL } from './site-content'
+
+const PUBLIC_ANCHORS = [
+  { href: '/#features', label: '能力' },
+  { href: '/#workflow', label: '工作流' },
+  { href: '/#self-host', label: '自托管' },
+  { href: '/#community', label: '建议排期' },
+  { href: '/#timeline', label: '迭代' },
+] as const
 
 /**
  * 公开页布局：首页、隐私、条款共用。
@@ -16,27 +26,20 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
       <a className="skip-link" href="#main">
         跳到主要内容
       </a>
+      <HeaderScrollState />
       <header className="site-header">
         <SiteBrand />
         <nav className="site-nav">
-          <Link className="nav-link" href="/#features">
-            能力
-          </Link>
-          <Link className="nav-link" href="/#workflow">
-            工作流
-          </Link>
-          <Link className="nav-link" href="/#self-host">
-            自托管
-          </Link>
-          <Link className="nav-link" href="/#community">
-            建议排期
-          </Link>
-          <Link className="nav-link" href="/#timeline">
-            迭代
-          </Link>
-          <a className="nav-link nav-github" href={GITHUB_URL} target="_blank" rel="noreferrer">
-            GitHub ↗
-          </a>
+          <div className="nav-primary nav-anchors">
+            {PUBLIC_ANCHORS.map((item) => (
+              <Link className="nav-link" href={item.href} key={item.href}>
+                {item.label}
+              </Link>
+            ))}
+            <a className="nav-link nav-github" href={GITHUB_URL} target="_blank" rel="noreferrer">
+              GitHub ↗
+            </a>
+          </div>
           <Link
             className="btn small solid lp-nav-cta"
             href={promoMode ? '/login' : '/workbench/integrations'}
@@ -45,6 +48,14 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
           </Link>
           <div className="nav-utilities">
             <ThemeToggle compact />
+          </div>
+          <div className="nav-mobile">
+            <PublicMobileNav
+              items={[
+                ...PUBLIC_ANCHORS.map((item) => ({ href: item.href, label: item.label })),
+                { href: GITHUB_URL, label: 'GitHub', external: true },
+              ]}
+            />
           </div>
         </nav>
       </header>

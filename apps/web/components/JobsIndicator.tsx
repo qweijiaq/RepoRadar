@@ -59,7 +59,7 @@ export function JobsIndicator({ compact = false }: { compact?: boolean }) {
     <NavLink
       href="/tasks"
       className={
-        compact ? 'icon-button job-indicator compact nav-link' : 'nav-link job-indicator'
+        compact ? 'icon-btn job-indicator compact' : 'nav-link job-indicator'
       }
       aria-label={`后台任务${active > 0 ? `，${active} 个运行中` : ''}`}
       title="后台任务"

@@ -6,9 +6,17 @@
   padding: 0 24px 96px;
 }
 
+@media (max-width: 760px) {
+  /* 窄屏头部只留 品牌 + 菜单；CTA 的入口由 sheet 承担（或落地页首屏按钮） */
+  .nav-anchors,
+  .lp-nav-cta {
+    display: none;
+  }
+}
+
 .lp-nav-cta {
   padding: 5px 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: 11.5px;
 }
 
@@ -19,7 +27,7 @@
   margin-top: 18px;
   padding: 10px 14px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: linear-gradient(110deg, var(--accent-soft), transparent 70%), var(--panel-bg);
 }
 
@@ -27,10 +35,10 @@
   flex: none;
   padding: 2px 8px;
   border: 1px solid var(--accent);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   color: var(--accent);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
   letter-spacing: 0.08em;
   white-space: nowrap;
 }
@@ -69,11 +77,11 @@
   margin: 2px 0 18px;
   padding: 4px 10px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--chip-bg);
   color: var(--text-70);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
   letter-spacing: 0.04em;
 }
 
@@ -122,7 +130,7 @@
   max-width: 620px;
   margin: 12px 0 0;
   color: var(--text-45);
-  font-size: 12px;
+  font-size: var(--font-xs);
 }
 
 .lp-actions {
@@ -148,7 +156,7 @@
 .lp-command-label {
   color: var(--text-45);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
@@ -164,11 +172,11 @@
 .lp-copy {
   padding: 4px 9px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
   color: var(--text-70);
   font-family: var(--sans);
-  font-size: 11px;
+  font-size: var(--font-2xs);
   line-height: 1.4;
   cursor: pointer;
 }
@@ -236,11 +244,11 @@
 .lp-shot-url {
   margin-left: 8px;
   padding: 2px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--text-45);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
 }
 
 .lp-shot img {
@@ -278,11 +286,11 @@
   right: 10px;
   bottom: 10px;
   padding: 3px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: rgba(15, 23, 42, 0.72);
   color: var(--inverse-text);
   font-family: var(--sans);
-  font-size: 11px;
+  font-size: var(--font-2xs);
   letter-spacing: 0.02em;
   opacity: 0.9;
   pointer-events: none;
@@ -312,7 +320,7 @@
   display: block;
   max-width: 94vw;
   height: auto;
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
   cursor: zoom-out;
@@ -332,7 +340,7 @@
   border-radius: 50%;
   background: rgba(15, 23, 42, 0.75);
   color: var(--inverse-text);
-  font-size: 22px;
+  font-size: var(--font-2xl);
   line-height: 1;
   cursor: pointer;
 }
@@ -343,16 +351,16 @@
   gap: 2px;
   padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--panel-strong);
   box-shadow: var(--shadow-soft);
-  font-size: 11px;
+  font-size: var(--font-2xs);
 }
 
 .lp-float span {
   color: var(--accent-2);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
@@ -364,7 +372,7 @@
 
 .lp-float small {
   color: var(--text-45);
-  font-size: 11px;
+  font-size: var(--font-2xs);
 }
 
 .lp-float-a {
@@ -449,7 +457,7 @@
   padding-top: 2px;
   color: var(--accent-2);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
   letter-spacing: 0.14em;
 }
 
@@ -460,7 +468,7 @@
 .lp-why-list p {
   margin: 4px 0 0;
   color: var(--text-70);
-  font-size: 12.5px;
+  font-size: var(--font-sm);
   line-height: 1.7;
 }
 
@@ -478,7 +486,7 @@
   margin: 0 0 8px;
   color: var(--accent-2);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
   letter-spacing: 0.2em;
   text-transform: uppercase;
 }
@@ -499,7 +507,7 @@
   max-width: 520px;
   margin: 0;
   color: var(--text-70);
-  font-size: 12.5px;
+  font-size: var(--font-sm);
   line-height: 1.7;
 }
 
@@ -540,7 +548,7 @@
   right: 18px;
   color: var(--text-45);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
   letter-spacing: 0.12em;
 }
 
@@ -564,7 +572,7 @@
 .lp-feature p {
   margin: 0;
   color: var(--text-70);
-  font-size: 12.5px;
+  font-size: var(--font-sm);
   line-height: 1.7;
 }
 
@@ -587,19 +595,19 @@
 .lp-step-no {
   color: var(--accent-2);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
   letter-spacing: 0.18em;
 }
 
 .lp-step h3 {
   margin: 10px 0 6px;
-  font-size: 14px;
+  font-size: var(--font-md);
 }
 
 .lp-step p {
   margin: 0;
   color: var(--text-70);
-  font-size: 12.5px;
+  font-size: var(--font-sm);
   line-height: 1.7;
 }
 
@@ -619,19 +627,19 @@
 .lp-selfhost-no {
   color: var(--accent-2);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
   letter-spacing: 0.18em;
 }
 
 .lp-selfhost-step h3 {
   margin: 8px 0 6px;
-  font-size: 14px;
+  font-size: var(--font-md);
 }
 
 .lp-selfhost-step p {
   margin: 0 0 12px;
   color: var(--text-70);
-  font-size: 12px;
+  font-size: var(--font-xs);
   line-height: 1.65;
 }
 
@@ -642,7 +650,7 @@
   border: 1px solid var(--line);
   border-radius: 7px;
   background: var(--code-bg);
-  font-size: 11px;
+  font-size: var(--font-2xs);
   white-space: nowrap;
 }
 
@@ -654,7 +662,7 @@
 }
 
 .lp-selfhost-note code {
-  font-size: 11px;
+  font-size: var(--font-2xs);
 }
 
 .lp-shots {
@@ -748,32 +756,32 @@
   margin-bottom: 6px;
   color: var(--text-45);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
 }
 
 .lp-timeline-tag {
   padding: 1px 7px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   color: var(--accent-2);
 }
 
 .lp-timeline-next {
   padding: 1px 7px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--chip-bg);
   color: var(--text-45);
 }
 
 .lp-timeline-body h3 {
   margin: 0 0 4px;
-  font-size: 15px;
+  font-size: var(--font-lg);
 }
 
 .lp-timeline-body p {
   margin: 0;
   color: var(--text-70);
-  font-size: 12.5px;
+  font-size: var(--font-sm);
 }
 
 .lp-timeline-body ul {
@@ -805,7 +813,7 @@
   margin-top: 20px;
   padding: 32px;
   border: 1px solid var(--line-strong);
-  border-radius: 16px;
+  border-radius: var(--radius-2xl);
   background:
     radial-gradient(420px 200px at 8% 0%, var(--accent-soft), transparent 65%), var(--panel-bg);
 }
@@ -818,7 +826,7 @@
 .lp-cta p {
   margin: 0;
   color: var(--text-70);
-  font-size: 12.5px;
+  font-size: var(--font-sm);
 }
 
 .lp-cta-actions {
@@ -963,7 +971,8 @@
   }
 
   .lp-selfhost-grid {
-    grid-template-columns: 1fr;
+    /* nowrap 的 code 会抬高 min-content，必须 minmax(0,1fr) 才能真收窄 */
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .lp-lightbox {
@@ -991,7 +1000,7 @@
   }
 
   .lp-command code {
-    font-size: 11px;
+    font-size: var(--font-2xs);
   }
 }
 
@@ -1029,7 +1038,7 @@
 .ef-stats strong {
   color: var(--text);
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--font-xs);
 }
 
 .ef-actions {
@@ -1047,7 +1056,7 @@
   display: block;
   height: 112px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   background: linear-gradient(100deg, var(--surface-2), var(--surface), var(--surface-2));
   background-size: 220% 100%;
   animation: ef-shimmer 1.6s linear infinite;
@@ -1066,10 +1075,10 @@
 .ef-empty {
   padding: 22px;
   border: 1px dashed var(--line-strong);
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   background: var(--panel-bg);
   color: var(--text-70);
-  font-size: 12.5px;
+  font-size: var(--font-sm);
   line-height: 1.7;
 }
 
@@ -1101,22 +1110,22 @@
 .ef-pending-head h3,
 .ef-feedback-head h3 {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--font-base);
 }
 
 .ef-pending-head > span {
   padding: 1px 7px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--chip-bg);
   color: var(--text-45);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
 }
 
 .ef-feedback-head a {
   margin-left: auto;
   color: var(--accent);
-  font-size: 11px;
+  font-size: var(--font-2xs);
 }
 
 .ef-pending-list {
@@ -1139,7 +1148,7 @@
 .ef-feedback-item h4 {
   margin: 5px 0 4px;
   overflow-wrap: anywhere;
-  font-size: 12.5px;
+  font-size: var(--font-sm);
   line-height: 1.5;
   white-space: pre-wrap;
 }
@@ -1162,7 +1171,7 @@
   gap: 7px;
   color: var(--text-45);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
 }
 
 .ef-meta time {
@@ -1171,11 +1180,11 @@
 
 .ef-kind {
   padding: 0 5px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--chip-bg);
   color: var(--text-70);
   font-family: var(--sans);
-  font-size: 11px;
+  font-size: var(--font-2xs);
 }
 
 .ef-board {
@@ -1189,7 +1198,7 @@
   overflow: hidden;
   border: 1px solid var(--line);
   border-top-width: 2px;
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   background: var(--panel-bg);
 }
 
@@ -1224,21 +1233,21 @@
   align-items: center;
   gap: 6px;
   margin: 0;
-  font-size: 12px;
+  font-size: var(--font-xs);
 }
 
 .ef-col-head h3 span {
   margin-left: auto;
   color: var(--text-45);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
   font-weight: 500;
 }
 
 .ef-col-head p {
   margin: 4px 0 0;
   color: var(--text-45);
-  font-size: 11px;
+  font-size: var(--font-2xs);
   line-height: 1.5;
 }
 
@@ -1252,15 +1261,15 @@
   margin: 0;
   padding: 12px 4px;
   color: var(--text-45);
-  font-size: 11px;
+  font-size: var(--font-2xs);
   text-align: center;
 }
 
 .ef-chip {
   padding: 0 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-family: var(--sans);
-  font-size: 11px;
+  font-size: var(--font-2xs);
 }
 
 .ef-chip.new {
@@ -1295,7 +1304,7 @@
   margin-top: 6px;
   color: var(--accent-2);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
 }
 
 .ef-reason,
@@ -1317,7 +1326,7 @@
   display: block;
   color: var(--danger);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -1330,7 +1339,7 @@
 .ef-reply p {
   margin: 2px 0 0;
   color: var(--text-70);
-  font-size: 11px;
+  font-size: var(--font-2xs);
   line-height: 1.6;
 }
 
@@ -1342,7 +1351,7 @@
   margin-top: 9px;
   color: var(--text-45);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
 }
 
 .ef-feedback {
@@ -1390,7 +1399,7 @@
   display: block;
   padding: 18px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   background: var(--panel-bg);
   color: var(--text);
   transition:
@@ -1406,20 +1415,20 @@
 
 .more-card h2 {
   margin: 0 0 6px;
-  font-size: 15px;
+  font-size: var(--font-lg);
 }
 
 .more-card p {
   margin: 0 0 12px;
   color: var(--text-70);
-  font-size: 12px;
+  font-size: var(--font-xs);
   line-height: 1.7;
 }
 
 .more-card span {
   color: var(--accent);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
   letter-spacing: 0.06em;
 }
 
@@ -1478,9 +1487,10 @@
     font-size: 16px;
   }
 
-  .icon-button,
+  .icon-btn,
   .theme-toggle.compact,
-  .search-trigger.compact {
+  .search-trigger.compact,
+  .icon-button {
     width: 40px;
     height: 40px;
   }

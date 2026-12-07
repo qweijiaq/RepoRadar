@@ -28,7 +28,7 @@
 .settings-lede {
   margin: 0;
   color: var(--text-70);
-  font-size: 14px;
+  font-size: var(--font-md);
   line-height: 1.7;
 }
 
@@ -36,7 +36,7 @@
   margin: 14px 0 0;
   color: var(--text-45);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
   line-height: 1.6;
   letter-spacing: 0.01em;
 }
@@ -90,7 +90,7 @@
 .settings-status-label {
   color: var(--text-45);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
@@ -118,7 +118,7 @@
   margin: 0 0 8px;
   color: var(--text-45);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
@@ -128,9 +128,9 @@
   display: block;
   margin-left: -10px;
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   color: var(--text-70);
-  font-size: 13px;
+  font-size: var(--font-base);
   line-height: 1.5;
   text-decoration: none;
   transition:
@@ -168,7 +168,7 @@
 .settings-content .panel {
   margin: 0 0 20px;
   padding: 28px;
-  border-radius: 16px;
+  border-radius: var(--radius-2xl);
   background: var(--surface);
   box-shadow: none;
 }
@@ -187,7 +187,7 @@
   max-width: 68ch;
   margin: 0 0 18px;
   color: var(--text-70);
-  font-size: 13px;
+  font-size: var(--font-base);
   line-height: 1.65;
 }
 
@@ -223,7 +223,7 @@
   gap: 12px;
   padding: 12px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   background: var(--surface-2);
   color: var(--text);
   font-family: var(--sans);
@@ -252,7 +252,7 @@
   height: 60px;
   padding: 9px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   overflow: hidden;
 }
@@ -267,7 +267,7 @@
 
 .appearance-swatch-body {
   flex: 1;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-2);
 }
 
@@ -315,7 +315,7 @@
 }
 
 .appearance-copy strong {
-  font-size: 13px;
+  font-size: var(--font-base);
   font-weight: 600;
 }
 
@@ -366,8 +366,8 @@
     flex: none;
     margin: 0;
     padding: 6px 11px;
-    border-radius: 999px;
-    font-size: 12.5px;
+    border-radius: var(--radius-pill);
+    font-size: var(--font-sm);
     white-space: nowrap;
   }
 
@@ -385,7 +385,7 @@
   }
 
   .settings-hero h1 {
-    font-size: 32px;
+    font-size: var(--font-3xl);
   }
 
   .settings-status {
@@ -397,7 +397,7 @@
   }
 
   .settings-status-value {
-    font-size: 22px;
+    font-size: var(--font-2xl);
   }
 
   .settings-content .panel {
@@ -427,7 +427,7 @@
   gap: 10px;
   padding: 9px 0;
   border-top: 1px dashed var(--line);
-  font-size: 13px;
+  font-size: var(--font-base);
 }
 
 .subscription-list li:first-child {
@@ -484,7 +484,7 @@
   margin: 14px 0 0;
   color: var(--text-45);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
@@ -512,7 +512,7 @@
 .advanced-summary {
   cursor: pointer;
   color: var(--text-45);
-  font-size: 12.5px;
+  font-size: var(--font-sm);
   list-style: none;
 }
 
@@ -538,7 +538,7 @@ details[open] > .advanced-summary::before {
   width: 100%;
   height: 1500px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   background: var(--surface);
 }
 
@@ -584,7 +584,7 @@ details[open] > .advanced-summary::before {
 .notification-time {
   color: var(--text-45);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
 }
 
 .notification-title {
@@ -622,7 +622,7 @@ details[open] > .advanced-summary::before {
   display: block;
   padding: 18px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--card-bg);
   color: var(--text);
   transition:
@@ -652,7 +652,7 @@ details[open] > .advanced-summary::before {
   margin: 8px 0 0;
   color: var(--text-45);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
 }
 
 .collection-items {
@@ -711,7 +711,7 @@ details[open] > .advanced-summary::before {
 .project-source {
   color: var(--text-45);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
 }
 
 .project-actions {
@@ -735,7 +735,7 @@ details[open] > .advanced-summary::before {
   margin-top: 18px;
   padding: 22px 24px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-xl);
   background: var(--panel-bg);
 }
 
@@ -748,7 +748,7 @@ details[open] > .advanced-summary::before {
 }
 
 .integration-head .repo-name {
-  font-size: 17px;
+  font-size: var(--font-xl);
 }
 
 .integration-suggestions {
@@ -773,7 +773,7 @@ details[open] > .advanced-summary::before {
   margin: 0 0 10px;
   color: var(--text-45);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
 }
 
 .integration-report-bar {
@@ -787,7 +787,7 @@ details[open] > .advanced-summary::before {
 
 .integration-report-bar .integration-auto {
   margin: 0;
-  font-size: 11px;
+  font-size: var(--font-2xs);
 }
 
 .integration-copy-hint {
@@ -821,7 +821,7 @@ details[open] > .advanced-summary::before {
   margin: 0 0 8px;
   color: var(--text-45);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -832,7 +832,7 @@ details[open] > .advanced-summary::before {
   margin: 0;
   padding-left: 18px;
   color: var(--text-70);
-  font-size: 12.5px;
+  font-size: var(--font-sm);
   line-height: 1.75;
 }
 
@@ -868,7 +868,7 @@ details[open] > .advanced-summary::before {
   margin-top: 12px;
   padding: 12px 14px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--card-bg);
 }
 
@@ -877,13 +877,13 @@ details[open] > .advanced-summary::before {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--font-base);
 }
 
 .triage-head a {
   flex: none;
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: var(--font-2xs);
 }
 
 .triage-head span {
@@ -900,7 +900,7 @@ details[open] > .advanced-summary::before {
   border-left: 2px solid var(--seal-border);
   background: var(--chip-bg);
   color: var(--text-70);
-  font-size: 12px;
+  font-size: var(--font-xs);
   line-height: 1.7;
 }
 
@@ -930,6 +930,6 @@ details[open] > .advanced-summary::before {
   padding: 0;
   list-style: none;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: var(--font-xs);
   line-height: 1.9;
 }

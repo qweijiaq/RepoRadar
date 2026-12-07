@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { createPortal } from 'react-dom'
 import { useFocusTrap } from '@/lib/use-focus-trap'
+import { Icon } from '@/components/ui/icon'
 
 interface SearchResult {
   fullName: string
@@ -153,23 +154,13 @@ export function CommandPalette({ compact = false }: { compact?: boolean }) {
     <>
       <button
         type="button"
-        className={compact ? 'icon-button search-trigger compact' : 'search-trigger'}
+        className={compact ? 'icon-btn search-trigger compact command-palette-trigger' : 'search-trigger'}
         onClick={() => setOpen(true)}
         aria-label="搜索（⌘K）"
         title="搜索（⌘K）"
       >
         {compact ? (
-          <svg
-            viewBox="0 0 24 24"
-            width="16"
-            height="16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-          >
-            <circle cx="11" cy="11" r="6.5" />
-            <path d="m16 16 4 4" />
-          </svg>
+          <Icon name="search" />
         ) : (
           <>
             搜索 <kbd>⌘K</kbd>
