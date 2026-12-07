@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { EmptyState } from '@/components/ui/EmptyState'
 import { redirect } from 'next/navigation'
 import {
   computeTrendStats,
@@ -64,9 +65,9 @@ export default async function TrendsPage() {
       </section>
 
       {repos.length === 0 ? (
-        <div className="notice">
-          候选池还没有数据。管理员可以在设置页刷新候选池，或等待 worker 自动采集。
-        </div>
+        <EmptyState icon="radar" title="候选池还没有数据" href="/ops" actionLabel="去运行状态">
+          管理员可以在设置页刷新候选池，或等待 worker 自动采集。
+        </EmptyState>
       ) : null}
 
       {!brief ? (
@@ -118,7 +119,9 @@ export default async function TrendsPage() {
       <section className="panel">
         <h2>上升最快</h2>
         {rising.length === 0 ? (
-          <p className="muted small">star 增速数据还在积累，每日采集几天后会更有信号。</p>
+          <EmptyState icon="spark" title="star 增速数据还在积累">
+            每日采集几天后，这里会显示上升最快的仓库。
+          </EmptyState>
         ) : (
           <div className="repo-grid">
             {rising.map((repo, index) => (
@@ -149,7 +152,9 @@ export default async function TrendsPage() {
           给还没有 7 天快照的新库一个曝光位：按「当前 star ÷ 建库天数」排序，只统计近一年创建、至少 500 star 的项目。
         </p>
         {stats.velocity.length === 0 ? (
-          <p className="muted small">还没有符合条件的新库。</p>
+          <EmptyState icon="clock" title="还没有符合条件的新库">
+            需要近一年创建、且已有 500 star 的项目。
+          </EmptyState>
         ) : (
           <div className="admin-user-table">
             <div className="admin-user-row admin-user-head">

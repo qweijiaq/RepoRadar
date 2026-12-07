@@ -366,23 +366,67 @@
   gap: 8px;
 }
 
+.query-toast-stack {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 10px;
+  max-width: min(460px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
 .query-toast {
   position: fixed;
   right: 20px;
   bottom: 20px;
-  z-index: 90;
+  z-index: var(--z-toast);
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: 10px;
   max-width: min(460px, calc(100vw - 32px));
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius-xl);
   background: var(--panel-strong);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--shadow-md);
   color: var(--text);
   font-size: var(--font-sm);
   line-height: 1.6;
+  animation: toast-in var(--duration-slow) var(--ease-out) both;
+  pointer-events: auto;
+}
+
+.query-toast-stack .query-toast {
+  position: static;
+  width: 100%;
+  animation: toast-in var(--duration-slow) var(--ease-out) both;
+}
+
+.query-toast.is-leaving {
+  animation: toast-out var(--duration) var(--ease-standard) both;
+}
+
+.query-toast-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 50%;
+}
+
+.query-toast.error .query-toast-icon {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.query-toast.success .query-toast-icon {
+  background: var(--success-soft);
+  color: var(--success);
 }
 
 .query-toast.error {
@@ -396,14 +440,47 @@
 }
 
 .query-toast-close {
+  display: grid;
+  place-items: center;
   flex: none;
+  width: 24px;
+  height: 24px;
+  margin: -2px -4px 0 0;
   border: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-45);
   cursor: pointer;
-  font-size: 18px;
-  line-height: 1;
-  padding: 0 2px;
+}
+
+.query-toast-close:hover {
+  background: var(--chip-bg);
+  color: var(--text);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .query-toast,
+  .query-toast.is-leaving {
+    animation: none;
+  }
 }
 
 .ui-check-row {

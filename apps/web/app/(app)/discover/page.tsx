@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { EmptyState } from '@/components/ui/EmptyState'
 import { SubmitButton } from '@/components/ui/SubmitButton'
 import { redirect } from 'next/navigation'
 import {
@@ -137,11 +138,9 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
           </section>
 
           {result.results.length === 0 ? (
-            <section className="panel">
-              <p className="muted">
-                没有找到足够匹配的仓库。试试放宽语言或热度限制，或换一种说法。
-              </p>
-            </section>
+            <EmptyState icon="search" title="没有找到足够匹配的仓库">
+              放宽语言或热度限制，或者换一种说法再试。
+            </EmptyState>
           ) : (
             <div className="discover-results">
               {result.results.map((hit) => (

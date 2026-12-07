@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { EmptyState } from '@/components/ui/EmptyState'
 import { SubmitButton } from '@/components/ui/SubmitButton'
 import { redirect } from 'next/navigation'
 import {
@@ -143,10 +144,9 @@ export default async function TeamsPage({ searchParams }: TeamsPageProps) {
       </section>
 
       {teams.length === 0 ? (
-        <div className="empty">
-          <p>还没有团队。</p>
-          <p className="small">创建团队后，可以邀请已经登录过 RepoRadar 的 GitHub 用户。</p>
-        </div>
+        <EmptyState icon="user" title="还没有团队">
+          创建团队后，可以邀请已经登录过 RepoRadar 的 GitHub 用户。
+        </EmptyState>
       ) : (
         <div className="teams-layout">
           <aside className="teams-sidebar">
@@ -255,7 +255,9 @@ export default async function TeamsPage({ searchParams }: TeamsPageProps) {
                   团队成员可以把项目共享到团队视图；这里展示团队里最近一次维护周报对该项目的摘要。
                 </p>
                 {sharedProjects.length === 0 ? (
-                  <p className="muted small">还没有共享项目。</p>
+                  <EmptyState icon="link" title="还没有共享项目">
+                    团队成员把项目共享到团队视图后，会出现在这里。
+                  </EmptyState>
                 ) : (
                   <ul className="team-project-list">
                     {sharedProjects.map((project) => (

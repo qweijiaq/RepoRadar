@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { Icon } from '@/components/ui/icon'
 import { NavLink } from '@/components/NavLink'
 
 interface JobSummary {
@@ -65,17 +66,7 @@ export function JobsIndicator({ compact = false }: { compact?: boolean }) {
       title="后台任务"
     >
       {compact ? (
-        <svg
-          viewBox="0 0 24 24"
-          width="16"
-          height="16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.7"
-        >
-          <path d="M9 6h11M9 12h11M9 18h11" />
-          <path d="m4 6 1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2" />
-        </svg>
+        <Icon name="check" size={16} />
       ) : (
         '任务'
       )}

@@ -1499,11 +1499,18 @@
     padding: 7px 13px;
   }
 
+  .query-toast-stack,
   .query-toast {
     right: 12px;
     bottom: calc(12px + env(safe-area-inset-bottom));
     left: 12px;
     max-width: none;
+  }
+
+  .query-toast-stack .query-toast {
+    right: auto;
+    bottom: auto;
+    left: auto;
   }
 }
 
