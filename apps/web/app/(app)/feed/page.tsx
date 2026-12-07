@@ -4,7 +4,10 @@ import { redirect } from 'next/navigation'
 import { after } from 'next/server'
 import {
   buildFeedbackContext,
+  buildCoStarBoost,
   buildFeedOpportunities,
+  COSTAR_MIN_SHARED,
+  depsIndexEnabled,
   discoverHiddenGems,
   diversifyRanking,
   findEnrichedRepos,
@@ -22,6 +25,8 @@ import {
   listWatchIntents,
   listWatchMatches,
   loadConfig,
+  loadDependencyCandidates,
+  loadFeedSnapshot,
   loadFeedSnapshotPage,
   loadFeedback,
   loadRecentReleaseRepoNames,
@@ -30,6 +35,7 @@ import {
   loadStoredLlmConfig,
   loadSubscriptions,
   loadUserStars,
+  type DependencyCandidate,
   OPPORTUNITY_LABEL,
   RADAR_MODES,
   isGithubTokenInvalid,
@@ -37,7 +43,6 @@ import {
   recordFeedImpressions,
   radarPersona,
   rankForUser,
-  refreshFeedSnapshot,
   risingRepos,
   warmRepoTranslations,
   type FeedOpportunity,
@@ -54,6 +59,7 @@ import { RepoCard } from '@/components/RepoCard'
 import { QueryToast } from '@/components/ui/QueryToast'
 import { isAdminUser } from '@/lib/admin'
 import { CollectionsView } from '@/app/(app)/collections/collections-view'
+import { loadCoStarEvidence, type CoStarEvidence } from '@/lib/discovery-extras'
 import { resolveGithubToken, sessionUser } from '@/lib/session'
 import { findUserById } from '@/lib/users'
 import { dismissOnboardingAction, markFeedItemDoneAction, setRadarModeAction } from './actions'
@@ -62,9 +68,6 @@ import { RefreshFeedButton } from './refresh-button'
 import { createRadarShareAction } from './share-action'
 
 export const dynamic = 'force-dynamic'
-
-// 同一用户短时间内只触发一次快照重建。
-const snapshotRefreshing = new Set<number>()
 
 interface FeedFilters {
   verified: boolean
@@ -205,6 +208,7 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
   const returnTo = isLibrary ? '/feed?tab=library' : `/feed?seed=${seed}`
   const opportunityReturnTo = `${returnTo}#radar-opportunities`
   const gemReturnTo = `${returnTo}#radar-gems`
+  const depsReturnTo = `${returnTo}#radar-deps`
   const pool = getPool()
   const githubToken = (await resolveGithubToken(session))?.token ?? null
   // 先取用户画像，才能把向量相似度下推到 pgvector，避免把 500×1536 个浮点数传到应用层。
@@ -250,16 +254,31 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
   const pageLimit = isLibrary ? libraryLimit : 30
   const plainFeed =
     !filters.release && !filters.rising && !filters.language && !filters.verified && !query
-  // 多取一些再过滤，避免用户隐藏项目后第一页被抽空。
-  const snapshotPage = plainFeed
-    ? await loadFeedSnapshotPage(pool, userId, Math.min(300, Math.max(pageLimit, pageLimit * 3)), {
-        profileEmbedding: profile?.embedding ?? null,
-      })
-    : null
+  // 快照命中时顺序和证据都以快照为准，避免与 worker 的周期重建互相覆盖。
+  const snapshot = plainFeed ? await loadFeedSnapshot(pool, userId) : null
+  const snapshotPage =
+    snapshot && snapshot.ids.length > 0
+      ? await loadFeedSnapshotPage(
+          pool,
+          userId,
+          Math.min(300, Math.max(pageLimit, pageLimit * 3)),
+          { profileEmbedding: profile?.embedding ?? null, snapshot },
+        )
+      : null
   let diversified: ReturnType<typeof rankForUser> = []
-  if (snapshotPage) {
+  let coStarEvidence = new Map<string, CoStarEvidence>()
+  if (snapshotPage && snapshot) {
     // 快照已按分数和多样性排好序；这里只补算当前页的分数明细，保持快照顺序。
-    const scored = rankForUser(profile, snapshotPage, Date.now(), context, subscriptions)
+    // 加成取自快照自带的证据，不额外查询，工具库的分数明细和证据 chip 也因此可用。
+    coStarEvidence = snapshot.coStarEvidence
+    const scored = rankForUser(
+      profile,
+      snapshotPage,
+      Date.now(),
+      context,
+      subscriptions,
+      buildCoStarBoost(snapshot.coStarEvidence),
+    )
     const byName = new Map(scored.map((repo) => [repo.fullName, repo]))
     diversified = snapshotPage
       .map((repo) => byName.get(repo.fullName))
@@ -268,25 +287,26 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
   }
   // 快照缺失、过期，或者页面上的项全被反馈过滤掉时，回退到实时排名。
   if (diversified.length === 0) {
+    coStarEvidence = await loadCoStarEvidence(
+      userId,
+      filteredRepos.map((repo) => repo.fullName),
+    ).catch(() => new Map<string, CoStarEvidence>())
     diversified = diversifyRanking(
-      rankForUser(profile, filteredRepos, Date.now(), context, subscriptions),
+      rankForUser(
+        profile,
+        filteredRepos,
+        Date.now(),
+        context,
+        subscriptions,
+        buildCoStarBoost(coStarEvidence),
+      ),
       { limit: pageLimit },
     )
-    // 先按实时排名渲染，响应结束后补一个快照给下次请求用。
-    if (plainFeed && profile && profile.starredCount > 0 && !snapshotRefreshing.has(userId)) {
-      snapshotRefreshing.add(userId)
-      after(async () => {
-        try {
-          await refreshFeedSnapshot(pool, userId)
-        } finally {
-          snapshotRefreshing.delete(userId)
-        }
-      })
-    }
   }
   const groups = groupByProfileTopic(diversified, profile, {
     maxGroups: isLibrary ? 12 : 4,
     perGroup: isLibrary ? 30 : 8,
+    boostFor: (repo) => repo.coStarBoost,
   })
   const savedCount = [...feedback.values()].filter((kind) => kind === 'save').length
   const hiddenCount = feedback.size - savedCount
@@ -326,6 +346,7 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
   let gems: HiddenGem[] = []
   let gemPoolSize = 0
   let strictFeedback = false
+  let dependencyCandidates: DependencyCandidate[] = []
 
   if (!isLibrary) {
     const [maintainer, integration, dismissals, statuses, outcomes, impressions] = await Promise.all([
@@ -375,6 +396,9 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
 
     const activeProjects = projects.filter((project) => project.active)
     persona = radarPersona(activeProjects)
+    if (projects.length > 0) {
+      dependencyCandidates = await loadDependencyCandidates(userId, pool).catch(() => [])
+    }
     const projectLanguages = unique(activeProjects.map((project) => project.language))
     const projectTopics = unique(activeProjects.flatMap((project) => project.topics))
     const profileLanguages = languageOptions
@@ -811,16 +835,28 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
                   <span>{group.repos.length} 个</span>
                 </div>
                 <div className="repo-grid">
-                  {group.repos.map((repo) => (
-                    <RepoCard
-                      key={repo.fullName}
-                      repo={repo}
-                      showScore
-                      breakdown={repo.scoreBreakdown}
-                      feedback={feedback.get(repo.fullName)}
-                      starred={starred.has(repo.fullName)}
-                    />
-                  ))}
+                  {group.repos.map((repo) => {
+                    const evidence = coStarEvidence.get(repo.fullName)
+                    return (
+                      <div key={repo.fullName}>
+                        <RepoCard
+                          repo={repo}
+                          showScore
+                          breakdown={repo.scoreBreakdown}
+                          feedback={feedback.get(repo.fullName)}
+                          starred={starred.has(repo.fullName)}
+                        />
+                        {evidence && evidence.sharedCount >= COSTAR_MIN_SHARED ? (
+                          <div className="chips">
+                            <span className="chip used">
+                              与 {evidence.matchedRepos} 个你 star 过的仓库共享{' '}
+                              {evidence.sharedCount} 个 star 者
+                            </span>
+                          </div>
+                        ) : null}
+                      </div>
+                    )
+                  })}
                 </div>
               </section>
             ))
@@ -930,6 +966,62 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
                       生成接入建议
                     </Link>
                   </div>
+                </div>
+              )}
+            </section>
+          ) : null}
+
+          {depsIndexEnabled() && projects.length > 0 ? (
+            <section className="radar-section" id="radar-deps">
+              <div className="radar-section-head">
+                <div>
+                  <h2>依赖重合</h2>
+                  <p className="muted small">
+                    和你维护中的项目用了同一批库，可能直接接上现有技术栈。
+                  </p>
+                </div>
+                <div className="radar-section-actions">
+                  <span className="radar-count">{dependencyCandidates.length} 个候选</span>
+                </div>
+              </div>
+              {dependencyCandidates.length > 0 ? (
+                <div className="opportunity-grid">
+                  {dependencyCandidates.map((candidate) => (
+                    <article className="opportunity-card" key={candidate.repoFullName}>
+                      <div className="opportunity-head">
+                        <Link className="repo-name" href={`/r/${candidate.repoFullName}`}>
+                          {candidate.repoFullName}
+                        </Link>
+                        <span className="muted small">{candidate.overlap} / 你的依赖</span>
+                      </div>
+                      <div className="chips">
+                        <span className="chip used">依赖 {candidate.overlap} 个相同库</span>
+                        {candidate.shared.slice(0, 3).map((dep) => (
+                          <span className="chip subtle" key={dep}>
+                            {dep.split(':').slice(1).join(':') || dep}
+                          </span>
+                        ))}
+                      </div>
+                      <div className="opportunity-actions">
+                        <Link className="btn small" href={`/r/${candidate.repoFullName}`}>
+                          看项目
+                        </Link>
+                        <FeedDismissButton
+                          itemKey={candidate.repoFullName}
+                          kind="dependency"
+                          returnTo={depsReturnTo}
+                          label="忽略"
+                        />
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <div className="radar-empty">
+                  <p>依赖数据积累中。</p>
+                  <p className="small">
+                    后台正在为已收录项目补抓项目清单，积累到足够重合后会出现在这里。
+                  </p>
                 </div>
               )}
             </section>

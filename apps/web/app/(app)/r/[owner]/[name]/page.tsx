@@ -14,12 +14,14 @@ import {
   type CollectionRecord,
   type EnrichedRepoRecord,
   getPool,
+  isCoStarEnabled,
 } from '@repo-radar/core'
 import { addToCollectionAction, inferRepoTopicsAction } from '@/app/actions'
 import { generateRepoProfileAction } from '@/app/(app)/jobs/enqueue'
 import { auth } from '@/auth'
 import { StarChart } from '@/components/StarChart'
 import { sessionUser } from '@/lib/session'
+import { SimilarCoStar } from './similar-costar'
 
 const VERIFY_STATUS_LABELS: Record<string, string> = {
   verified: '✅ 验证通过',
@@ -72,6 +74,7 @@ export default async function RepoPage({ params, searchParams }: RepoPageProps) 
 
   const session = await auth()
   const currentUser = sessionUser(session)
+  const coStarEnabled = currentUser !== null && isCoStarEnabled()
   let starred = new Set<string>()
   let nearest: { repo: EnrichedRepoRecord; similarity: number } | null = null
   let collections: CollectionRecord[] = []
@@ -112,6 +115,7 @@ export default async function RepoPage({ params, searchParams }: RepoPageProps) 
         <a href="#trend">star 走势</a>
         <a href="#releases">版本</a>
         <a href="#similar">同类项目</a>
+        {currentUser && coStarEnabled ? <a href="#similar-costar">共同 star 者</a> : null}
         {currentUser ? <a href="#relation">和你的关系</a> : null}
         <a href="#verification">验证</a>
       </nav>
@@ -259,6 +263,13 @@ export default async function RepoPage({ params, searchParams }: RepoPageProps) 
                 </li>
               ))}
             </ul>
+          </section>
+        ) : null}
+
+        {coStarEnabled ? (
+          <section className="panel" id="similar-costar">
+            <h2>找相似（共同 star 者）</h2>
+            <SimilarCoStar fullName={repo.fullName} />
           </section>
         ) : null}
 

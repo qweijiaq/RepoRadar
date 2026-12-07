@@ -18,6 +18,8 @@ export type JobKind =
   | 'integration-trial'
   | 'swap-trial'
   | 'repo-profile'
+  | 'manifest-index'
+  | 'star-sample'
 
 export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled'
 
@@ -42,6 +44,8 @@ export interface JobPayload {
   mode?: 'llm' | 'mechanical'
   currentVersion?: string
   manifestPath?: string
+  repoFullName?: string
+  ownerUserId?: number
 }
 
 export interface JobResult {

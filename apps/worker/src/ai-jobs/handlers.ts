@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import {
   addNotification,
   buildDiscoveryQueries,
@@ -9,7 +10,9 @@ import {
   loadHandledState,
   watchMatchHandled,
   fetchIssueContext,
+  normalizeManifestDeps,
   fetchRepo,
+  fetchRepoManifests,
   fetchMaintainerSnapshot,
   enrichPendingRepos,
   fetchReadme,
@@ -64,6 +67,8 @@ import {
   saveIntegrationReport,
   saveIssuePlan,
   saveMaintainerReport,
+  saveManifest,
+  sampleStargazers,
   savePatchDraft,
   saveRepoProfile,
   saveSimilarReport,
@@ -81,6 +86,7 @@ import {
   type JobRecord,
   type JobResult,
   type LlmConfig,
+  type UserGithubToken,
 } from '@repo-radar/core'
 import {
   decryptJobToken,
@@ -1037,6 +1043,93 @@ async function enrichJob(pool: DbPool, userId: number, job: JobRecord, progress:
   return { href: '/settings?pool=enriched', label: `已富化 ${enriched} 个仓库` }
 }
 
+function manifestContentHash(files: { name: string; content: string }[]): string {
+  const hash = createHash('sha256')
+  for (const file of files) hash.update(`${file.name}\n${file.content}`)
+  return hash.digest('hex')
+}
+
+async function manifestIndexJob(
+  pool: DbPool,
+  userId: number,
+  job: JobRecord,
+  progress: Progress,
+): Promise<JobResult> {
+  const config = loadConfig()
+  const repoFullName = job.payload.repoFullName?.trim()
+  if (!repoFullName) throw new Error('缺少仓库名')
+  const ownerUserId = job.payload.ownerUserId ?? null
+  let storedTokens: UserGithubToken[] | null = null
+  let token: string | null = null
+  if (ownerUserId) {
+    storedTokens = await listUserGithubTokens(pool)
+    token = storedTokens.find((entry) => entry.userId === ownerUserId)?.token ?? null
+  }
+  if (!token) token = decryptJobToken(job.payload.token) ?? config.githubToken ?? null
+  if (!token) {
+    storedTokens ??= await listUserGithubTokens(pool)
+    token = storedTokens.find((entry) => entry.userId === userId)?.token ?? storedTokens[0]?.token ?? null
+  }
+  await progress('抓取项目清单…')
+  let files: { name: string; content: string }[]
+  try {
+    files = await fetchRepoManifests(token, repoFullName)
+  } catch (error) {
+    await saveManifest(pool, repoFullName, [], '', 'failed')
+    throw error
+  }
+  const deps = normalizeManifestDeps(files)
+  await saveManifest(
+    pool,
+    repoFullName,
+    deps,
+    manifestContentHash(files),
+    files.length > 0 ? 'ok' : 'no-manifest',
+  )
+  return {
+    href: `/r/${repoFullName}`,
+    label: files.length > 0 ? `已索引 ${deps.length} 个依赖` : '未找到项目清单',
+  }
+}
+
+async function starSampleJob(
+  pool: DbPool,
+  userId: number,
+  job: JobRecord,
+  progress: Progress,
+): Promise<JobResult> {
+  const config = loadConfig()
+  const repoFullName = job.payload.repoFullName?.trim()
+  if (!repoFullName) throw new Error('缺少仓库名')
+  const ownerUserId = job.payload.ownerUserId ?? null
+  let storedTokens: UserGithubToken[] | null = null
+  let token: string | null = null
+  if (ownerUserId) {
+    storedTokens = await listUserGithubTokens(pool)
+    token = storedTokens.find((entry) => entry.userId === ownerUserId)?.token ?? null
+  }
+  if (!token) token = decryptJobToken(job.payload.token) ?? config.githubToken ?? null
+  if (!token) {
+    storedTokens ??= await listUserGithubTokens(pool)
+    token = storedTokens.find((entry) => entry.userId === userId)?.token ?? storedTokens[0]?.token ?? null
+  }
+  await progress(`抓取 ${repoFullName} 的 star 样本…`)
+  const outcome = await sampleStargazers(pool, { fullName: repoFullName, token })
+  if (outcome.status === 'deferred') {
+    return { href: '/tasks', label: '预算用尽，明日继续' }
+  }
+  if (outcome.status === 'not-found') {
+    return { href: `/r/${repoFullName}`, label: '仓库不存在，已记终止态' }
+  }
+  if (outcome.status === 'empty') {
+    return { href: `/r/${repoFullName}`, label: '暂无可用 star 样本' }
+  }
+  return {
+    href: `/r/${repoFullName}`,
+    label: `已保存 ${outcome.saved} 个 star 样本`,
+  }
+}
+
 async function activityJob(pool: DbPool, userId: number, job: JobRecord, progress: Progress): Promise<JobResult> {
   const token = requireToken(job)
   await progress('检查仓库的 star / fork / Issue / PR 动态…')
@@ -1246,6 +1339,10 @@ export async function runJobHandler(
       return swapTrialJob(pool, userId, job, progress)
     case 'repo-profile':
       return repoProfileJob(pool, userId, job, progress)
+    case 'manifest-index':
+      return manifestIndexJob(pool, userId, job, progress)
+    case 'star-sample':
+      return starSampleJob(pool, userId, job, progress)
     case 'patch':
       return patchJob(pool, userId, job, progress)
     case 'upgrade':

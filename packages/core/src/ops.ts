@@ -1,4 +1,5 @@
 import type { DbPool } from './db.js'
+import { COSTAR_BUDGET_KEY } from './co-star.js'
 import { earliestRealUserId, findUserById, SYSTEM_LOGIN } from './users.js'
 import { resolveNotificationEmail } from './users.js'
 
@@ -63,6 +64,15 @@ export interface OpsAlert {
   severity: 'warning' | 'critical'
   title: string
   body: string
+}
+
+export interface OpsDiscoveryMetrics {
+  coStarBudgetDate: string | null
+  coStarBudgetUsed: number
+  starSampleRepos: number
+  manifestsOk: number
+  manifestsNoManifest: number
+  manifestsFailed: number
 }
 
 function clamp(value: unknown, fallback: number, max: number): number {
@@ -222,6 +232,32 @@ export async function loadRecentFailures(pool: DbPool): Promise<{
       lastError: row.last_error,
       createdAt: new Date(row.created_at).toISOString(),
     })),
+  }
+}
+
+export async function loadDiscoveryMetrics(pool: DbPool): Promise<OpsDiscoveryMetrics> {
+  const [budget, samples, manifests] = await Promise.all([
+    pool.query<{ value: { date?: string; used?: number } }>(
+      `SELECT value FROM app_settings WHERE key = $1`,
+      [COSTAR_BUDGET_KEY],
+    ),
+    pool.query<{ repos: string }>(
+      `SELECT count(DISTINCT repo_full_name) AS repos FROM repo_stargazers`,
+    ),
+    pool.query<{ status: string; count: string }>(
+      `SELECT status, count(*) AS count FROM repo_manifests GROUP BY status`,
+    ),
+  ])
+  const used = Number(budget.rows[0]?.value?.used ?? 0)
+  const date = budget.rows[0]?.value?.date
+  const byStatus = new Map(manifests.rows.map((row) => [row.status, Number(row.count)]))
+  return {
+    coStarBudgetDate: typeof date === 'string' ? date : null,
+    coStarBudgetUsed: Number.isFinite(used) && used > 0 ? Math.floor(used) : 0,
+    starSampleRepos: Number(samples.rows[0]?.repos ?? 0),
+    manifestsOk: byStatus.get('ok') ?? 0,
+    manifestsNoManifest: byStatus.get('no-manifest') ?? 0,
+    manifestsFailed: byStatus.get('failed') ?? 0,
   }
 }
 

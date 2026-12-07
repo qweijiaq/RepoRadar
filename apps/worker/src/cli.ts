@@ -115,7 +115,7 @@ const HELP = `RepoRadar CLI（M2）
   infer-topics         为没有 GitHub topic 的已富化仓库推断 AI 主题
   snapshot             记录所有已富化仓库的今日 star 快照（每日榜单用）
   backfill-identities  为已有仓库回填 GitHub 稳定 ID（用于改名/转移去重）
-  demo-seed            写入演示数据（仓库、画像、收藏、订阅、维护项目；可重复执行）
+  demo-seed            写入演示数据（仓库、画像、收藏、订阅、维护项目、repo_manifests、repo_stargazers、user_stars；可重复执行）
 
 选项：
   --topics=a,b         采集的 GitHub topics（默认来自 RADAR_TOPICS）；enrich 时用作过滤
@@ -780,7 +780,8 @@ async function main(): Promise<void> {
         const { runDemoSeed } = await import('./demo-seed.js')
         const result = await runDemoSeed(pool)
         console.log(
-          `演示数据已写入：${result.repos} 个仓库，用户 ${result.user}，${result.projects} 个维护项目`,
+          `演示数据已写入：${result.repos} 个仓库，用户 ${result.user}，${result.projects} 个维护项目，` +
+            `${result.manifests} 份项目清单，${result.stargazers} 条共同 star 者样本，${result.userStars} 条 user_stars`,
         )
         break
       }
