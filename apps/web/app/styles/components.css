@@ -821,7 +821,9 @@
 }
 
 .page-head h1,
-.feed-head h1 {
+.page-head-title,
+.feed-head h1,
+.feed-head .page-head-title {
   margin: 0;
   font-size: var(--font-3xl);
   font-weight: var(--weight-semibold);

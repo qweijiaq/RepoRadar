@@ -64,9 +64,9 @@ function DetailSlide({ detail, index, total }: { detail: TrendingDetail; index: 
   return (
     <div style={posterStyle}>
       <PosterHeader dateLabel={`${index + 1} / ${total}`} label="仓库详情" />
-      <h1 style={{ fontSize: 54, lineHeight: 1.2, margin: '34px 0 16px', wordBreak: 'break-all' }}>
+      <div style={{ fontSize: 54, lineHeight: 1.2, margin: '34px 0 16px', wordBreak: 'break-all', fontWeight: 700 }}>
         {detail.fullName}
-      </h1>
+      </div>
 
       <div style={{ display: 'flex', gap: 18, alignItems: 'baseline', flexWrap: 'wrap' }}>
         <span style={{ fontSize: 34, fontWeight: 800, color: emerald }}>
@@ -108,7 +108,7 @@ function DetailSlide({ detail, index, total }: { detail: TrendingDetail; index: 
         </div>
       ) : null}
 
-      <h2 style={{ fontSize: 28, color: '#9aa4ff', margin: '34px 0 14px' }}>它能做什么</h2>
+      <div style={{ fontSize: 28, fontWeight: 700, color: '#9aa4ff', margin: '34px 0 14px' }}>它能做什么</div>
       {detail.features.length === 0 ? (
         <p style={{ fontSize: 24, lineHeight: 1.6, color: muted }}>
           这个仓库还没有生成 AI 功能画像，所以暂时没有能力点。回到页面点「补全功能画像」后重新导出即可。
@@ -288,9 +288,9 @@ export function TrendingPoster({ post, text, details, periodLabel }: TrendingPos
           <div className="trending-preview-scale">
             <div ref={coverRef} style={posterStyle}>
               <PosterHeader dateLabel={post.dateLabel} label={periodLabel} />
-              <h1 style={{ fontSize: 58, lineHeight: 1.18, margin: '40px 0 18px', fontWeight: 800 }}>
+              <div style={{ fontSize: 58, lineHeight: 1.18, margin: '40px 0 18px', fontWeight: 800 }}>
                 {post.copy.headline}
-              </h1>
+              </div>
               <p style={{ fontSize: 26, lineHeight: 1.6, margin: 0, color: '#b8c0dd' }}>
                 {post.copy.intro}
               </p>

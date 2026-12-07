@@ -55,7 +55,8 @@ export default async function DailyPage({ searchParams }: DailyPageProps) {
         <section className="feed-head">
           <div>
             <p className="eyebrow">每日榜单</p>
-            <h1>GitHub 每日飙升 Top10</h1>
+            {/* 无记录分支用 h2：同页面主分支已有 h1，重复会让 e2e/读屏都数到两个标题 */}
+            <h2 className="page-head-title">GitHub 每日飙升 Top10</h2>
             <p className="feed-meta">{requestedDate} 还没有持久化记录。</p>
           </div>
         </section>
