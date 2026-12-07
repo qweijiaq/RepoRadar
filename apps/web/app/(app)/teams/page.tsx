@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { redirect } from 'next/navigation'
 import {
   TEAM_ROLE_LABEL,
@@ -134,9 +135,9 @@ export default async function TeamsPage({ searchParams }: TeamsPageProps) {
             <input name="name" maxLength={80} placeholder="例如：平台工程组" required />
           </label>
           <div className="webhook-form-actions">
-            <button className="btn solid small" type="submit">
+            <SubmitButton className="btn solid small">
               创建团队
-            </button>
+            </SubmitButton>
           </div>
         </form>
       </section>
@@ -185,9 +186,9 @@ export default async function TeamsPage({ searchParams }: TeamsPageProps) {
                     <form action={setTeamDigestAction}>
                       <input type="hidden" name="teamId" value={detailed.id} />
                       <input type="hidden" name="enabled" value={detailed.digestEnabled ? '0' : '1'} />
-                      <button className="btn quiet small" type="submit">
+                      <SubmitButton className="btn quiet small">
                         {detailed.digestEnabled ? '关闭周报邮件' : '开启周报邮件'}
-                      </button>
+                      </SubmitButton>
                     </form>
                   ) : null}
                   {isOwner ? (
@@ -224,9 +225,9 @@ export default async function TeamsPage({ searchParams }: TeamsPageProps) {
                             options={ROLE_OPTIONS}
                             ariaLabel={`${member.login} 的角色`}
                           />
-                          <button className="btn quiet small" type="submit">
+                          <SubmitButton className="btn quiet small">
                             保存
-                          </button>
+                          </SubmitButton>
                         </form>
                         {member.userId !== userId ? (
                           <ConfirmDialog
@@ -276,9 +277,9 @@ export default async function TeamsPage({ searchParams }: TeamsPageProps) {
                           <form action={unshareTeamProjectAction}>
                             <input type="hidden" name="teamId" value={detailed.id} />
                             <input type="hidden" name="project" value={project.projectFullName} />
-                            <button className="btn quiet danger small" type="submit">
+                            <SubmitButton className="btn quiet danger small">
                               移除
-                            </button>
+                            </SubmitButton>
                           </form>
                         ) : null}
                       </li>
@@ -292,9 +293,9 @@ export default async function TeamsPage({ searchParams }: TeamsPageProps) {
                       <span>共享项目</span>
                       <input className="input" name="project" placeholder="owner/repo" autoComplete="off" required />
                     </label>
-                    <button className="btn small" type="submit">
+                    <SubmitButton className="btn small">
                       共享给团队
-                    </button>
+                    </SubmitButton>
                   </form>
                 ) : null}
               </div>
@@ -317,9 +318,9 @@ export default async function TeamsPage({ searchParams }: TeamsPageProps) {
                         ariaLabel="新成员角色"
                       />
                     </label>
-                    <button className="btn solid small" type="submit">
+                    <SubmitButton className="btn solid small">
                       添加成员
-                    </button>
+                    </SubmitButton>
                   </form>
                   <p className="muted small">
                     只能邀请已经登录过 RepoRadar 的用户。管理员可以管理成员；成员可读写共享资源；只读只能查看。

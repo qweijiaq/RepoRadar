@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { redirect } from 'next/navigation'
 import { getPool, listPatchDrafts, listUserProjects } from '@repo-radar/core'
 import { enqueueSwapTrialAction } from '@/app/(app)/jobs/enqueue'
@@ -81,9 +82,9 @@ export default async function SwapPage({ searchParams }: SwapPageProps) {
             <input type="checkbox" name="mode" value="mechanical" /> 只做机械替换（不调用模型，
             适合 API 兼容的换库）
           </label>
-          <button className="btn solid" type="submit">
+          <SubmitButton className="btn solid">
             生成换库补丁
-          </button>
+          </SubmitButton>
         </form>
       </section>
 

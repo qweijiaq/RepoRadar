@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { redirect } from 'next/navigation'
 import {
   LLM_PROVIDERS,
@@ -487,9 +488,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
                 </p>
                 <form action={signInGithubAction}>
                   <input type="hidden" name="redirectTo" value="/settings" />
-                  <button className="btn small" type="submit">
+                  <SubmitButton className="btn small">
                     重新登录 GitHub
-                  </button>
+                  </SubmitButton>
                 </form>
               </div>
             ) : null}
@@ -501,9 +502,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
                 </p>
                 <form action={signInGithubRepoAction}>
                   <input type="hidden" name="redirectTo" value="/settings" />
-                  <button className="btn small" type="submit">
+                  <SubmitButton className="btn small">
                     授权仓库管理
-                  </button>
+                  </SubmitButton>
                 </form>
               </div>
             ) : null}
@@ -690,9 +691,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
               ) : null}
               {currentLlm ? (
                 <form action={testLlmConnectionAction} className="inline-form">
-                  <button className="btn quiet small" type="submit">
+                  <SubmitButton className="btn quiet small">
                     测试模型连接
-                  </button>
+                  </SubmitButton>
                 </form>
               ) : null}
               {envLlm ? (
@@ -716,9 +717,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
                       keyHint={storedLlm?.keyHint}
                     />
                     <div className="form-actions">
-                      <button className="btn solid" type="submit">
+                      <SubmitButton className="btn solid">
                         保存模型配置
-                      </button>
+                      </SubmitButton>
                     </div>
                   </form>
                   {storedLlm ? (
@@ -797,9 +798,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
                   限额，富化会消耗模型额度。
                 </p>
                 <div className="webhook-form-actions">
-                  <button className="btn small" type="submit">
+                  <SubmitButton className="btn small">
                     刷新候选池
-                  </button>
+                  </SubmitButton>
                   <Link className="btn quiet small" href="/tasks">
                     查看任务
                   </Link>
@@ -816,9 +817,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
                   和模型摘要。适合候选池排队较多时逐步消化。
                 </p>
                 <div className="webhook-form-actions">
-                  <button className="btn quiet small" type="submit">
+                  <SubmitButton className="btn quiet small">
                     富化待处理仓库
-                  </button>
+                  </SubmitButton>
                 </div>
               </form>
             </section>
@@ -851,9 +852,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
                 />
               </label>
               <div className="webhook-form-actions">
-                <button className="btn quiet small" type="submit">
+                <SubmitButton className="btn quiet small">
                   保存通知邮箱
-                </button>
+                </SubmitButton>
               </div>
             </form>
             <NotificationPrefsForm
@@ -945,9 +946,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
                 <MailConfigForm status={mailStatus} />
                 {mailStatus.summary ? (
                   <form action={testMailAction} className="inline-form">
-                    <button className="btn quiet small" type="submit">
+                    <SubmitButton className="btn quiet small">
                       发送测试邮件到我的通知邮箱
-                    </button>
+                    </SubmitButton>
                   </form>
                 ) : null}
                 {mailStatus.source === 'database' ? (
@@ -985,9 +986,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
                       />
                     </label>
                     <div className="webhook-form-actions">
-                      <button className="btn small" type="submit">
+                      <SubmitButton className="btn small">
                         保存站点地址
-                      </button>
+                      </SubmitButton>
                     </div>
                   </form>
                 )}
@@ -1107,9 +1108,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
                   />
                 </label>
                 <div className="form-actions">
-                  <button className="btn" type="submit">
+                  <SubmitButton className="btn">
                     保存并重新计算
-                  </button>
+                  </SubmitButton>
                 </div>
               </form>
             </details>
@@ -1130,9 +1131,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
                     <form action={removeSubscriptionAction}>
                       <input type="hidden" name="kind" value={sub.kind} />
                       <input type="hidden" name="value" value={sub.value} />
-                      <button className="btn quiet small" type="submit">
+                      <SubmitButton className="btn quiet small">
                         移除
-                      </button>
+                      </SubmitButton>
                     </form>
                   </li>
                 ))}
@@ -1147,9 +1148,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
                 name="value"
                 placeholder="ai-agents / TypeScript / vercel / owner/repo"
               />
-              <button className="btn small" type="submit">
+              <SubmitButton className="btn small">
                 添加订阅
-              </button>
+              </SubmitButton>
             </form>
           </section>
 
@@ -1167,9 +1168,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
                 </p>
               ) : null}
               <div className="form-actions">
-                <button className="btn" type="submit">
+                <SubmitButton className="btn">
                   重新同步
-                </button>
+                </SubmitButton>
               </div>
             </form>
           ) : null}
@@ -1248,9 +1249,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
                           {!share.revokedAt ? (
                             <form action={revokeRadarShareAction}>
                               <input type="hidden" name="token" value={share.token} />
-                              <button className="btn quiet danger small" type="submit">
+                              <SubmitButton className="btn quiet danger small">
                                 撤销
-                              </button>
+                              </SubmitButton>
                             </form>
                           ) : null}
                         </div>
@@ -1298,9 +1299,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
                           />
                         </label>
                         <div className="form-actions">
-                          <button className="btn" type="submit">
+                          <SubmitButton className="btn">
                             更新凭据
-                          </button>
+                          </SubmitButton>
                         </div>
                       </form>
                       <ConfirmDialog
@@ -1334,9 +1335,9 @@ export default async function SettingsPage({ searchParams }: SettingsPageProps) 
                 本地演示模式：把已收录的高分项目当作你的 star，生成口味画像。
               </p>
               <div className="form-actions">
-                <button className="btn" type="submit">
+                <SubmitButton className="btn">
                   载入演示口味
-                </button>
+                </SubmitButton>
               </div>
             </form>
           ) : null}

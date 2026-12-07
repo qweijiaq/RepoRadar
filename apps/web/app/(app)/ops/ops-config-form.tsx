@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import type { OpsConfig } from '@repo-radar/core'
 import { UiCheck } from '@/components/ui/Check'
 import { saveOpsConfigAction } from '@/app/actions'
@@ -53,9 +54,9 @@ export function OpsConfigForm({ config }: { config: OpsConfig }) {
         `0` 表示关闭对应的阈值告警。告警邮件由 worker 直接发送，不进入普通通知队列。
       </p>
       <div className="webhook-form-actions">
-        <button className="btn small" type="submit">
+        <SubmitButton className="btn small">
           保存告警配置
-        </button>
+        </SubmitButton>
       </div>
     </form>
   )

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { redirect } from 'next/navigation'
 import { countActiveJobs, listJobs, type JobKind, type JobStatus, getPool } from '@repo-radar/core'
 import { auth } from '@/auth'
@@ -160,17 +161,17 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
                 {job.status === 'queued' || job.status === 'running' ? (
                   <form action={cancelJobAction}>
                     <input type="hidden" name="id" value={job.id} />
-                    <button className="btn quiet danger small" type="submit">
+                    <SubmitButton className="btn quiet danger small">
                       取消
-                    </button>
+                    </SubmitButton>
                   </form>
                 ) : null}
                 {job.status === 'failed' || job.status === 'cancelled' ? (
                   <form action={retryJobAction}>
                     <input type="hidden" name="id" value={job.id} />
-                    <button className="btn small" type="submit">
+                    <SubmitButton className="btn small">
                       重试
-                    </button>
+                    </SubmitButton>
                   </form>
                 ) : null}
                 {job.result ? (

@@ -54,11 +54,6 @@
     border-bottom: 1px solid var(--line);
   }
 
-  .feed-head {
-    flex-direction: column;
-    gap: 12px;
-  }
-
   .repo-grid {
     grid-template-columns: 1fr;
   }

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { headers } from 'next/headers'
 import { isLocalSetupHost } from '@repo-radar/core'
 import { saveOAuthConfigAction } from '@/app/actions'
@@ -151,9 +152,9 @@ export default async function SetupPage({ searchParams }: SetupPageProps) {
           ) : null}
           <p className="muted small">保存后会自动启用 GitHub 登录，可以随时在设置页更新或清除。</p>
           <div className="form-actions">
-            <button className="btn solid" type="submit">
+            <SubmitButton className="btn solid">
               保存并启用 GitHub 登录
-            </button>
+            </SubmitButton>
           </div>
         </form>
       )}

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { redirect } from 'next/navigation'
 import {
   buildTrendingText,
@@ -81,9 +82,9 @@ export default async function ShareTrendingPage({ searchParams }: SharePageProps
           有 {details.filter((detail) => !detail.hasProfile).length} 个仓库还没有功能画像，详情页会缺少「它能做什么」。
           <form action={generateMissingProfilesAction}>
             <input type="hidden" name="target" value="share" />
-            <button className="btn quiet small" type="submit">
+            <SubmitButton className="btn quiet small">
               补全 3 个画像
-            </button>
+            </SubmitButton>
           </form>
         </div>
       ) : null}
@@ -101,9 +102,9 @@ export default async function ShareTrendingPage({ searchParams }: SharePageProps
           {includeOfficial ? '只看有趣项目' : '显示官方框架'}
         </Link>
         <form action={generateTrendingPostAction}>
-          <button className="btn quiet small" type="submit">
+          <SubmitButton className="btn quiet small">
             {cached ? '重新生成文案' : 'AI 生成文案'}
-          </button>
+          </SubmitButton>
         </form>
         <span className="muted small">
           {cached

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { redirect } from 'next/navigation'
 import { signInDemoAction, signInDevAction, signInGithubAction } from '@/app/actions'
 import { auth } from '@/auth'
@@ -63,9 +64,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
         {!promoMode && credentials ? (
           <form action={signInGithubAction}>
-            <button className="btn solid" type="submit">
+            <SubmitButton className="btn solid">
               使用 GitHub 登录
-            </button>
+            </SubmitButton>
           </form>
         ) : null}
 
@@ -100,9 +101,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
         {!promoMode && devMode ? (
           <form action={signInDevAction}>
-            <button className="btn" type="submit">
+            <SubmitButton className="btn">
               本地演示登录
-            </button>
+            </SubmitButton>
           </form>
         ) : null}
 

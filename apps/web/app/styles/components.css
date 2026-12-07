@@ -405,37 +405,6 @@
 
 /* ── Feed ───────────────────────────────────────────────────────────── */
 
-.feed-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 24px;
-  margin-bottom: 28px;
-  padding-bottom: 22px;
-  border-bottom: 1px solid var(--line);
-}
-
-.feed-head h1 {
-  margin: 0 0 6px;
-  font-size: 30px;
-  letter-spacing: -0.01em;
-}
-
-.feed-meta {
-  margin: 0;
-  color: var(--text-45);
-  font-family: var(--mono);
-  font-size: var(--font-2xs);
-}
-
-.feed-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  padding-top: 4px;
-}
-
 .feed-actions form {
   display: flex;
   flex: none;
@@ -826,9 +795,12 @@
   margin-top: 10px;
 }
 
-/* ── Page head ──────────────────────────────────────────────────────── */
+/* ── Page head ────────────────────────────────────────────────────────
+   全站页面头（含历史的 .feed-head）共用同一套节奏：eyebrow → h1 → 导语，
+   右侧可放动作。27 个页面都用 .feed-head，故把两者并成一组选择器。 */
 
-.page-head {
+.page-head,
+.feed-head {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -838,15 +810,18 @@
   border-bottom: 1px solid var(--line);
 }
 
-.page-head-copy {
+.page-head-copy,
+.feed-head > div:first-child {
   min-width: 0;
 }
 
-.page-head .eyebrow {
+.page-head .eyebrow,
+.feed-head .eyebrow {
   margin: 0 0 var(--space-2);
 }
 
-.page-head h1 {
+.page-head h1,
+.feed-head h1 {
   margin: 0;
   font-size: var(--font-3xl);
   font-weight: var(--weight-semibold);
@@ -854,14 +829,17 @@
   letter-spacing: -0.02em;
 }
 
-.page-head .page-sub {
+.page-head .page-sub,
+.feed-head .feed-meta {
   margin: var(--space-3) 0 0;
   max-width: 68ch;
   color: var(--text-45);
   font-size: var(--font-sm);
+  line-height: var(--leading);
 }
 
-.page-head-actions {
+.page-head-actions,
+.feed-head .feed-actions {
   display: flex;
   flex-wrap: wrap;
   flex: none;
@@ -870,12 +848,14 @@
 }
 
 @media (max-width: 760px) {
-  .page-head {
+  .page-head,
+  .feed-head {
     flex-direction: column;
     align-items: stretch;
     gap: var(--space-6);
   }
-  .page-head-actions {
+  .page-head-actions,
+  .feed-head .feed-actions {
     justify-content: flex-start;
   }
 }

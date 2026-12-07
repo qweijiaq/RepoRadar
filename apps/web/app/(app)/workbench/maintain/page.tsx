@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { redirect } from 'next/navigation'
 import {
   filterMaintainerReport,
@@ -117,9 +118,9 @@ export default async function MaintainPage({ searchParams }: MaintainPageProps) 
             : '当前没有可用的 GitHub token，无法读取 Issue/PR 和依赖清单。请重新授权 GitHub 后再生成。'}
           <form action={signInGithubRepoAction} className="inline-action">
             <input type="hidden" name="redirectTo" value="/workbench/maintain" />
-            <button className="btn small" type="submit">
+            <SubmitButton className="btn small">
               授权仓库管理
-            </button>
+            </SubmitButton>
           </form>
         </div>
       ) : null}
@@ -267,9 +268,9 @@ export default async function MaintainPage({ searchParams }: MaintainPageProps) 
                                     <input type="hidden" name="package" value={dependency.name} />
                                     <input type="hidden" name="current" value={dependency.current ?? ''} />
                                     <input type="hidden" name="version" value={dependency.latest} />
-                                    <button className="btn quiet small" type="submit">
+                                    <SubmitButton className="btn quiet small">
                                       生成升级补丁
-                                    </button>
+                                    </SubmitButton>
                                   </form>
                                 ) : null}
                                 <form action={markFeedItemDoneAction} className="inline-form">
@@ -280,9 +281,9 @@ export default async function MaintainPage({ searchParams }: MaintainPageProps) 
                                   />
                                   <input type="hidden" name="kind" value="dependency" />
                                   <input type="hidden" name="returnTo" value={projectReturnTo} />
-                                  <button className="btn quiet small" type="submit">
+                                  <SubmitButton className="btn quiet small">
                                     标记完成
-                                  </button>
+                                  </SubmitButton>
                                 </form>
                               </>
                             )}
@@ -363,9 +364,9 @@ export default async function MaintainPage({ searchParams }: MaintainPageProps) 
                                       />
                                       <input type="hidden" name="kind" value="maintainer" />
                                       <input type="hidden" name="returnTo" value={projectReturnTo} />
-                                      <button className="btn quiet small" type="submit">
+                                      <SubmitButton className="btn quiet small">
                                         标记完成
-                                      </button>
+                                      </SubmitButton>
                                     </form>
                                     </>
                                   )}
@@ -374,9 +375,9 @@ export default async function MaintainPage({ searchParams }: MaintainPageProps) 
                                     <form action={enqueueIssuePlanAction} className="triage-action">
                                       <input type="hidden" name="repo" value={project.repo} />
                                       <input type="hidden" name="number" value={item.number} />
-                                      <button className="btn quiet small" type="submit">
+                                      <SubmitButton className="btn quiet small">
                                         生成修复方案
-                                      </button>
+                                      </SubmitButton>
                                     </form>
                                   ) : null}
                                 </div>

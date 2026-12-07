@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { deleteAccountAction } from '@/app/actions'
 
 export function DeleteAccountForm({ login }: { login: string }) {
@@ -25,9 +26,9 @@ export function DeleteAccountForm({ login }: { login: string }) {
         />
       </label>
       <div className="webhook-form-actions">
-        <button className="btn quiet danger small" type="submit" disabled={!matches}>
+        <SubmitButton className="btn quiet danger small" disabled={!matches}>
           永久删除账号
-        </button>
+        </SubmitButton>
       </div>
     </form>
   )

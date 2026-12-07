@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { redirect } from 'next/navigation'
 import { listNotifications, loadNotificationCounts, getPool } from '@repo-radar/core'
 import {
@@ -114,9 +115,9 @@ export default async function InboxPage({ searchParams }: InboxPageProps) {
         </div>
         <div className="feed-actions">
           <form action={enqueueActivitySyncAction}>
-            <button className="btn small" type="submit">
+            <SubmitButton className="btn small">
               同步 GitHub 动态
-            </button>
+            </SubmitButton>
           </form>
           {unread > 0 ? (
             <>
@@ -124,9 +125,9 @@ export default async function InboxPage({ searchParams }: InboxPageProps) {
                 <form action={markInboxCategoryReadAction}>
                   <input type="hidden" name="category" value={category} />
                   <input type="hidden" name="returnTo" value={inboxHref(category, unreadOnly, page)} />
-                  <button className="btn quiet small" type="submit">
+                  <SubmitButton className="btn quiet small">
                     本分类已读
-                  </button>
+                  </SubmitButton>
                 </form>
               ) : null}
               <button className="btn quiet small" type="submit" form="bulk-notifications">
@@ -134,9 +135,9 @@ export default async function InboxPage({ searchParams }: InboxPageProps) {
               </button>
               <form action={markInboxReadAction}>
                 <input type="hidden" name="returnTo" value={inboxHref(category, unreadOnly, page)} />
-                <button className="btn small" type="submit">
+                <SubmitButton className="btn small">
                   全部标记已读
-                </button>
+                </SubmitButton>
               </form>
             </>
           ) : null}
@@ -209,9 +210,9 @@ export default async function InboxPage({ searchParams }: InboxPageProps) {
                   <form action={markNotificationReadAction}>
                     <input type="hidden" name="id" value={item.id} />
                     <input type="hidden" name="returnTo" value={inboxHref(category, unreadOnly)} />
-                    <button className="btn quiet small" type="submit">
+                    <SubmitButton className="btn quiet small">
                       标记已读
-                    </button>
+                    </SubmitButton>
                   </form>
                 </div>
               ) : null}

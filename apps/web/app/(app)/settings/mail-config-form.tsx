@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import type { MailConfigStatus } from '@repo-radar/core'
 import { UiCheck } from '@/components/ui/Check'
 import { UiSelect } from '@/components/ui/Select'
@@ -188,9 +189,9 @@ export function MailConfigForm({ status }: { status: MailConfigStatus }) {
 
       <p className="muted small">{preset.hint} 发件人通常要和服务商账号一致。</p>
       <div className="webhook-form-actions">
-        <button className="btn small" type="submit">
+        <SubmitButton className="btn small">
           保存邮件通道
-        </button>
+        </SubmitButton>
       </div>
     </form>
   )

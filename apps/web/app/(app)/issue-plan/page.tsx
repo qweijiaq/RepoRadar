@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { redirect } from 'next/navigation'
 import { buildIssuePlanBrief, findIssuePlanById, findLatestIssuePlan, listPatchDrafts, loadHandledState, getPool } from '@repo-radar/core'
 import { enqueuePatchAction } from '@/app/(app)/jobs/enqueue'
@@ -70,9 +71,9 @@ export default async function IssuePlanPage({ searchParams }: IssuePlanPageProps
           <form action={enqueuePatchAction}>
             <input type="hidden" name="repo" value={repo} />
             <input type="hidden" name="number" value={number} />
-            <button className="btn small solid" type="submit">
+            <SubmitButton className="btn small solid">
               生成修复补丁
-            </button>
+            </SubmitButton>
           </form>
         </div>
       </section>

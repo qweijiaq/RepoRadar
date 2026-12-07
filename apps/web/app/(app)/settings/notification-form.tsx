@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import type { NotificationCategory, NotificationPrefs } from '@repo-radar/core'
 import { UiCheck } from '@/components/ui/Check'
 import { saveNotificationPrefsAction } from '@/app/actions'
@@ -132,9 +133,9 @@ export function NotificationPrefsForm({ initial }: { initial: NotificationPrefs 
       </div>
 
       <div className="form-actions">
-        <button className="btn solid small" type="submit">
+        <SubmitButton className="btn solid small">
           保存通知偏好
-        </button>
+        </SubmitButton>
       </div>
     </form>
   )

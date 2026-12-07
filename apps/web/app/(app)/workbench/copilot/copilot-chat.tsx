@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { Markdown } from '@/components/Markdown'
 
 export interface CopilotMessageView {
@@ -228,9 +229,9 @@ export function CopilotChat({
           maxLength={2000}
           placeholder="问它：这周先做什么？我该接入什么？我的项目有什么风险？"
         />
-        <button className="btn solid" type="submit" disabled={pending || !input.trim()}>
+        <SubmitButton className="btn solid" disabled={pending || !input.trim()}>
           {pending ? '思考中…' : '发送'}
-        </button>
+        </SubmitButton>
       </form>
     </div>
   )

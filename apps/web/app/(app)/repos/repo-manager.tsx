@@ -1,6 +1,7 @@
 'use client'
 
 import { useActionState, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { createPortal } from 'react-dom'
 import { useFocusTrap } from '@/lib/use-focus-trap'
 import Link from 'next/link'
@@ -195,9 +196,9 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
           <button type="button" className="btn quiet" onClick={onClose}>
             关闭
           </button>
-          <button className="btn solid" type="submit" disabled={pending}>
+          <SubmitButton className="btn solid" disabled={pending}>
             {pending ? '创建中…' : '批量创建'}
-          </button>
+          </SubmitButton>
         </div>
       </form>
     </Modal>
@@ -268,9 +269,9 @@ function EditDialog({ repo, onClose }: { repo: ManagedRepo; onClose: () => void 
           <button type="button" className="btn quiet" onClick={onClose}>
             关闭
           </button>
-          <button className="btn solid" type="submit" disabled={pending}>
+          <SubmitButton className="btn solid" disabled={pending}>
             {pending ? '保存中…' : '保存修改'}
-          </button>
+          </SubmitButton>
         </div>
       </form>
     </Modal>
@@ -343,9 +344,9 @@ function BatchEditDialog({ repos, onClose }: { repos: string[]; onClose: () => v
           <button type="button" className="btn quiet" onClick={onClose}>
             关闭
           </button>
-          <button className="btn solid" type="submit" disabled={pending}>
+          <SubmitButton className="btn solid" disabled={pending}>
             {pending ? '修改中…' : '应用修改'}
-          </button>
+          </SubmitButton>
         </div>
       </form>
     </Modal>
@@ -376,9 +377,9 @@ function DeleteDialog({
             <button type="button" className="btn quiet" onClick={onClose}>
               取消
             </button>
-            <button className="btn danger" type="submit">
+            <SubmitButton className="btn danger">
               授权 delete_repo 后返回
-            </button>
+            </SubmitButton>
           </div>
         </form>
       </Modal>
@@ -408,9 +409,9 @@ function DeleteDialog({
           <button type="button" className="btn quiet" onClick={onClose}>
             取消
           </button>
-          <button className="btn danger" type="submit" disabled={!confirmed || pending}>
+          <SubmitButton className="btn danger" disabled={!confirmed || pending}>
             {pending ? '删除中…' : '确认删除'}
-          </button>
+          </SubmitButton>
         </div>
       </form>
     </Modal>

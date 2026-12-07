@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { canWriteTeam, listCollections, listTeamsForUser, getPool } from '@repo-radar/core'
 import { createCollectionAction } from '@/app/actions'
 import { FormSelect } from '@/components/ui/FormSelect'
@@ -38,9 +39,9 @@ export async function CollectionsView({ userId }: { userId: number }) {
               />
             </label>
           ) : null}
-          <button className="btn solid" type="submit">
+          <SubmitButton className="btn solid">
             创建
-          </button>
+          </SubmitButton>
         </div>
       </form>
 

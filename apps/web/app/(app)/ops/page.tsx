@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import {
   loadAlertLog,
   loadDiscoveryMetrics,
@@ -370,15 +371,15 @@ export default async function OpsPage({ searchParams }: OpsPageProps) {
             </div>
           </div>
           <div className="feed-actions">
-            <button className="btn solid" type="submit">
+            <SubmitButton className="btn solid">
               保存单价
-            </button>
+            </SubmitButton>
           </div>
         </form>
         <form action={clearLlmPricesAction}>
-          <button className="btn quiet small" type="submit">
+          <SubmitButton className="btn quiet small">
             清空单价
-          </button>
+          </SubmitButton>
         </form>
       </section>
 

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { redirect } from 'next/navigation'
 import { getCopilotThread, getOrCreateCopilotThread, listCopilotMessages, listCopilotThreads, getPool } from '@repo-radar/core'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
@@ -50,9 +51,9 @@ export default async function CopilotPage({ searchParams }: CopilotPageProps) {
         {messages.length > 0 ? (
           <div className="feed-actions">
             <form action={newCopilotThreadAction}>
-              <button className="btn small" type="submit">
+              <SubmitButton className="btn small">
                 新对话
-              </button>
+              </SubmitButton>
             </form>
             <ConfirmDialog
               action={clearCopilotAction}
@@ -70,14 +71,14 @@ export default async function CopilotPage({ searchParams }: CopilotPageProps) {
       <div className="copilot-quick-actions">
         <span className="muted small">快捷动作</span>
         <form action={enqueueMaintainerAction}>
-          <button className="btn small" type="submit">
+          <SubmitButton className="btn small">
             生成维护周报
-          </button>
+          </SubmitButton>
         </form>
         <form action={enqueueIntegrationAction}>
-          <button className="btn small" type="submit">
+          <SubmitButton className="btn small">
             生成接入建议
-          </button>
+          </SubmitButton>
         </form>
         <Link className="btn quiet small" href="/workbench/integrations">
           看最新接入

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { redirect } from 'next/navigation'
 import {
   canWriteTeam,
@@ -173,9 +174,9 @@ export default async function WatchPage({ searchParams }: WatchPageProps) {
                         <input type="hidden" name="itemKey" value={`watch:${intent.id}:${match.repo}`} />
                         <input type="hidden" name="kind" value="watch" />
                         <input type="hidden" name="returnTo" value={`/workbench/watch#intent-${intent.id}`} />
-                        <button className="btn quiet small" type="submit">
+                        <SubmitButton className="btn quiet small">
                           已接入
-                        </button>
+                        </SubmitButton>
                       </form>
                     </div>
                     <p className="muted small">{match.reason}</p>

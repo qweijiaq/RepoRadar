@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { redirect } from 'next/navigation'
 import {
   HISTORY_LABEL,
@@ -533,9 +534,9 @@ export default async function LibraryPage({ searchParams }: LibraryPageProps) {
           placeholder="搜索库名、项目、关注目标或推荐理由"
           spellCheck={false}
         />
-        <button className="btn small" type="submit">
+        <SubmitButton className="btn small">
           搜索
-        </button>
+        </SubmitButton>
         {query ? (
           <Link className="btn quiet small" href={href({ q: '' })}>
             清除搜索

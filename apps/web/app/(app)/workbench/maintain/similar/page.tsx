@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { redirect } from 'next/navigation'
 import {
   buildSimilarBrief,
@@ -118,9 +119,9 @@ export default async function SimilarComparisonPage({ searchParams }: SimilarPag
           <form action={enqueueSimilarComparisonAction}>
             <input type="hidden" name="project" value={repo} />
             <input type="hidden" name="returnTo" value={returnTo} />
-            <button className="btn small" type="submit">
+            <SubmitButton className="btn small">
               {report ? '重新生成对比' : '开始对比'}
-            </button>
+            </SubmitButton>
           </form>
           {report ? (
             <CopyIntegrationButton text={buildSimilarBrief(report)} label="复制对比给 AI" className="btn small" />

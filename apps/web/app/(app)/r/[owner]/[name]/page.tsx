@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { notFound } from 'next/navigation'
 import {
   findEnrichedRepos,
@@ -210,9 +211,9 @@ export default async function RepoPage({ params, searchParams }: RepoPageProps) 
           <div className="feed-actions">
             <form action={generateRepoProfileAction}>
               <input type="hidden" name="repo" value={repo.fullName} />
-              <button className="btn quiet small" type="submit">
+              <SubmitButton className="btn quiet small">
                 {profile ? '重新生成功能画像' : '生成功能画像'}
-              </button>
+              </SubmitButton>
             </form>
           </div>
         </section>
@@ -397,9 +398,9 @@ export default async function RepoPage({ params, searchParams }: RepoPageProps) 
             <span className="muted small">GitHub 上没有设置 topic，可以让 AI 推断：</span>
             <form action={inferRepoTopicsAction}>
               <input type="hidden" name="repo" value={repo.fullName} />
-              <button className="btn quiet small" type="submit">
+              <SubmitButton className="btn quiet small">
                 AI 推断主题
-              </button>
+              </SubmitButton>
             </form>
           </div>
         )}

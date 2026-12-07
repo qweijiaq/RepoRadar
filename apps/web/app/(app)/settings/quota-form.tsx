@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import type { QuotaConfig, QuotaUsageSnapshot } from '@repo-radar/core'
 import { UiCheck } from '@/components/ui/Check'
 import { saveQuotaConfigAction } from '@/app/actions'
@@ -83,9 +84,9 @@ export function QuotaForm({ config, usage }: { config: QuotaConfig; usage: Quota
       </div>
 
       <div className="webhook-form-actions">
-        <button className="btn small" type="submit">
+        <SubmitButton className="btn small">
           保存限流配置
-        </button>
+        </SubmitButton>
       </div>
     </form>
   )

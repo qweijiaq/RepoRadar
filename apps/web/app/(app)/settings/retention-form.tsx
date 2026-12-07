@@ -1,6 +1,7 @@
 'use client'
 
 import type { RetentionConfig, RetentionLastRun } from '@repo-radar/core'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { saveRetentionConfigAction } from '@/app/actions'
 
 export function RetentionForm({ config, lastRun }: { config: RetentionConfig; lastRun: RetentionLastRun | null }) {
@@ -59,9 +60,9 @@ export function RetentionForm({ config, lastRun }: { config: RetentionConfig; la
         最近一次清理：{lastRun ? `${new Date(lastRun.at).toLocaleString('zh-CN')}，共 ${lastRun.counts.total} 行` : '尚未运行'}
       </p>
       <div className="webhook-form-actions">
-        <button className="btn small" type="submit">
+        <SubmitButton className="btn small">
           保存保留策略
-        </button>
+        </SubmitButton>
       </div>
     </form>
   )

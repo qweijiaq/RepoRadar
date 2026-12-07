@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { redirect } from 'next/navigation'
 import {
   assertAiQuota,
@@ -86,9 +87,9 @@ export default async function DiscoverPage({ searchParams }: DiscoverPageProps) 
           maxLength={300}
           required
         />
-        <button className="btn solid" type="submit">
+        <SubmitButton className="btn solid">
           AI 搜索
-        </button>
+        </SubmitButton>
       </form>
 
       {!query ? (

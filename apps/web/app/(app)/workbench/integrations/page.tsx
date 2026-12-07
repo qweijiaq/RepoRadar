@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { redirect } from 'next/navigation'
 import {
   buildIntegrationBrief,
@@ -223,9 +224,9 @@ export default async function IntegrationsPage({ searchParams }: IntegrationsPag
                     <form action={enqueueIntegrationProjectAction}>
                       <input type="hidden" name="project" value={project.repoFullName} />
                       <input type="hidden" name="returnTo" value="/workbench/integrations" />
-                      <button className="btn small" type="submit">
+                      <SubmitButton className="btn small">
                         找候选
-                      </button>
+                      </SubmitButton>
                     </form>
                   )}
                   <Link
@@ -243,9 +244,9 @@ export default async function IntegrationsPage({ searchParams }: IntegrationsPag
                   {!readOnly && project.source === 'manual' ? (
                     <form action={removeUserProjectAction}>
                       <input type="hidden" name="repo" value={project.repoFullName} />
-                      <button className="btn quiet small" type="submit">
+                      <SubmitButton className="btn quiet small">
                         移除
-                      </button>
+                      </SubmitButton>
                     </form>
                   ) : null}
                 </div>
@@ -262,18 +263,18 @@ export default async function IntegrationsPage({ searchParams }: IntegrationsPag
           <>
             <div className="project-batch">
               <form action={enqueueIntegrationAction}>
-                <button className="btn small" type="submit">
+                <SubmitButton className="btn small">
                   批量分析维护中的项目
-                </button>
+                </SubmitButton>
               </form>
               <p className="muted small">每轮最多 5 个项目。想只分析一个项目，用上面的「找候选」。</p>
             </div>
 
             <form action={addUserProjectAction} className="project-add">
               <input className="input" name="repo" placeholder="owner/repo" />
-              <button className="btn small" type="submit">
+              <SubmitButton className="btn small">
                 添加项目
-              </button>
+              </SubmitButton>
             </form>
           </>
         )}
@@ -380,17 +381,17 @@ export default async function IntegrationsPage({ searchParams }: IntegrationsPag
                       <form action={enqueueComparisonAction}>
                         <input type="hidden" name="project" value={project.repo} />
                         <input type="hidden" name="returnTo" value={projectReturnTo} />
-                        <button className="btn quiet small" type="submit">
+                        <SubmitButton className="btn quiet small">
                           对比候选
-                        </button>
+                        </SubmitButton>
                       </form>
                     ) : null}
                     <form action={enqueueIntegrationProjectAction}>
                       <input type="hidden" name="project" value={project.repo} />
                       <input type="hidden" name="returnTo" value={returnTo} />
-                      <button className="btn quiet small" type="submit">
+                      <SubmitButton className="btn quiet small">
                         重新生成这个库
-                      </button>
+                      </SubmitButton>
                     </form>
                     {copyProject ? (
                       <CopyIntegrationButton
@@ -455,18 +456,18 @@ export default async function IntegrationsPage({ searchParams }: IntegrationsPag
                               <input type="hidden" name="repo" value={suggestion.repo} />
                               <input type="hidden" name="status" value="adopted" />
                               <input type="hidden" name="returnTo" value={projectReturnTo} />
-                              <button className="btn quiet small" type="submit">
+                              <SubmitButton className="btn quiet small">
                                 标记已接入
-                              </button>
+                              </SubmitButton>
                             </form>
                             <form action={setIntegrationOutcomeAction}>
                               <input type="hidden" name="project" value={project.repo} />
                               <input type="hidden" name="repo" value={suggestion.repo} />
                               <input type="hidden" name="status" value="rejected" />
                               <input type="hidden" name="returnTo" value={projectReturnTo} />
-                              <button className="btn quiet small" type="submit">
+                              <SubmitButton className="btn quiet small">
                                 不感兴趣
-                              </button>
+                              </SubmitButton>
                             </form>
                             <form action={enqueueIntegrationTrialAction}>
                               <input type="hidden" name="project" value={project.repo} />
@@ -483,13 +484,9 @@ export default async function IntegrationsPage({ searchParams }: IntegrationsPag
                                 placeholder="接入文件（可选），如 src/lib/foo.ts"
                                 aria-label="接入文件路径"
                               />
-                              <button
-                                className="btn small"
-                                type="submit"
-                                title="在 Docker 沙箱里真的装一次依赖并构建，不改动远端仓库"
-                              >
+                              <SubmitButton className="btn small" title="在 Docker 沙箱里真的装一次依赖并构建，不改动远端仓库">
                                 试接入（沙箱预演）
-                              </button>
+                              </SubmitButton>
                             </form>
                             {explicitOutcome ? (
                               <details className="outcome-note">
@@ -508,9 +505,9 @@ export default async function IntegrationsPage({ searchParams }: IntegrationsPag
                                     maxLength={300}
                                     placeholder="PR、commit、安装版本或备注"
                                   />
-                                  <button className="btn quiet small" type="submit">
+                                  <SubmitButton className="btn quiet small">
                                     保存记录
-                                  </button>
+                                  </SubmitButton>
                                 </form>
                               </details>
                             ) : null}
@@ -519,9 +516,9 @@ export default async function IntegrationsPage({ searchParams }: IntegrationsPag
                                 <input type="hidden" name="project" value={project.repo} />
                                 <input type="hidden" name="repo" value={suggestion.repo} />
                                 <input type="hidden" name="returnTo" value={projectReturnTo} />
-                                <button className="btn quiet small" type="submit">
+                                <SubmitButton className="btn quiet small">
                                   重置状态
-                                </button>
+                                </SubmitButton>
                               </form>
                             ) : null}
                           </div>

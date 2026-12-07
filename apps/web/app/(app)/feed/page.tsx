@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { after } from 'next/server'
@@ -602,9 +603,9 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
               <RefreshFeedButton />
               <form action={createRadarShareAction}>
                 <input type="hidden" name="snapshot" value={shareSnapshot} />
-                <button className="btn quiet small" type="submit">
+                <SubmitButton className="btn quiet small">
                   分享雷达
-                </button>
+                </SubmitButton>
               </form>
               <Link className="btn solid small" href="/workbench/copilot">
                 问雷达
@@ -639,9 +640,9 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
             </div>
             <form action={dismissOnboardingAction}>
               <input type="hidden" name="returnTo" value={returnTo} />
-              <button className="btn quiet small" type="submit">
+              <SubmitButton className="btn quiet small">
                 暂时隐藏
-              </button>
+              </SubmitButton>
             </form>
           </div>
           <ol className="onboarding-list">
@@ -675,9 +676,9 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
           </div>
           <form action={signInGithubAction} className="inline-action">
             <input type="hidden" name="redirectTo" value="/feed" />
-            <button className="btn small" type="submit">
+            <SubmitButton className="btn small">
               重新登录 GitHub
-            </button>
+            </SubmitButton>
           </form>
         </section>
       ) : null}
@@ -692,9 +693,9 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
           </p>
           {admin ? (
             <form action={enqueueDiscoveryAction} className="inline-action">
-              <button className="btn solid small" type="submit">
+              <SubmitButton className="btn solid small">
                 立即采集候选仓库
-              </button>
+              </SubmitButton>
             </form>
           ) : null}
         </section>
@@ -762,9 +763,9 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
               placeholder="搜索名称、描述、语言或 topic"
               spellCheck={false}
             />
-            <button className="btn small" type="submit">
+            <SubmitButton className="btn small">
               搜索
-            </button>
+            </SubmitButton>
             {query ? (
               <Link className="btn quiet small" href={buildFilterHref(filters, {}, { limit: libraryLimit })}>
                 清除搜索
@@ -944,9 +945,9 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
                           <input type="hidden" name="itemKey" value={opportunity.key} />
                           <input type="hidden" name="kind" value={opportunity.kind} />
                           <input type="hidden" name="returnTo" value={opportunityReturnTo} />
-                          <button className="btn quiet small" type="submit">
+                          <SubmitButton className="btn quiet small">
                             标记完成
-                          </button>
+                          </SubmitButton>
                         </form>
                       </div>
                     </article>
@@ -1126,9 +1127,9 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
                           <input type="hidden" name="itemKey" value={`gem:${gem.repo.fullName}`} />
                           <input type="hidden" name="kind" value="gem" />
                           <input type="hidden" name="returnTo" value={gemReturnTo} />
-                          <button className="btn quiet small" type="submit">
+                          <SubmitButton className="btn quiet small">
                             已接入
-                          </button>
+                          </SubmitButton>
                         </form>
                       </div>
                     </div>

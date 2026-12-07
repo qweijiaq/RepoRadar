@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { saveGithubWebhookSecretAction } from '@/app/actions'
 
 export function WebhookSecretForm({ hasExisting }: { hasExisting: boolean }) {
@@ -70,9 +71,9 @@ export function WebhookSecretForm({ hasExisting }: { hasExisting: boolean }) {
         <button type="button" className="btn quiet small" onClick={generate}>
           生成新的并复制
         </button>
-        <button className="btn small" type="submit">
+        <SubmitButton className="btn small">
           保存 Secret
-        </button>
+        </SubmitButton>
       </div>
       {hasExisting ? (
         <p className="muted small">生成新的 Secret 会替换旧值，已配置的 GitHub Webhook 需要同步更新。</p>

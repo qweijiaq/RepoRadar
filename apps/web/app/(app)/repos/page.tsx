@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { redirect } from 'next/navigation'
 import {
   fetchTokenScopes,
@@ -69,9 +70,9 @@ export default async function ReposPage() {
           <code>delete_repo</code>，日常授权不再包含删除权限。
           <form action={signInGithubRepoAction} className="inline-action">
             <input type="hidden" name="redirectTo" value="/repos" />
-            <button className="btn small" type="submit">
+            <SubmitButton className="btn small">
               授权仓库管理
-            </button>
+            </SubmitButton>
           </form>
         </div>
       ) : !access ? (
@@ -80,9 +81,9 @@ export default async function ReposPage() {
           <p className="small">管理仓库需要 repo 授权；删除仓库时会再单独申请 delete_repo。如果还没配置 OAuth 应用，先去设置页完成配置。</p>
           <form action={signInGithubRepoAction}>
             <input type="hidden" name="redirectTo" value="/repos" />
-            <button className="btn solid" type="submit">
+            <SubmitButton className="btn solid">
               授权 GitHub 仓库管理
-            </button>
+            </SubmitButton>
           </form>
           <p className="small">
             或前往 <Link href="/setup">OAuth 配置说明</Link>。
@@ -94,9 +95,9 @@ export default async function ReposPage() {
           ）。重新授权后即可读取私有仓库并管理仓库；删除仓库会再单独申请 delete_repo。{errorMessage ? `（${errorMessage}）` : ''}
           <form action={signInGithubRepoAction} className="inline-action">
             <input type="hidden" name="redirectTo" value="/repos" />
-            <button className="btn small" type="submit">
+            <SubmitButton className="btn small">
               重新授权仓库管理
-            </button>
+            </SubmitButton>
           </form>
         </div>
       ) : errorMessage ? (

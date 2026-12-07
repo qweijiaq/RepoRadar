@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { redirect } from 'next/navigation'
 import {
   buildComparisonBrief,
@@ -310,9 +311,9 @@ export default async function ComparePage({ searchParams }: ComparePageProps) {
                 ))}
               </div>
               <div className="form-actions">
-                <button className="btn solid small" type="submit">
+                <SubmitButton className="btn solid small">
                   重新生成对比
-                </button>
+                </SubmitButton>
               </div>
             </form>
           ) : (

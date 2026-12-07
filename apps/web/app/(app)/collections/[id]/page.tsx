@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { notFound } from 'next/navigation'
 import {
   canManageTeam,
@@ -123,9 +124,9 @@ export default async function CollectionDetailPage({ params, searchParams }: Col
           <div className="feed-actions">
             <form action={toggleCollectionPublicAction}>
               <input type="hidden" name="collectionId" value={collection.id} />
-              <button className="btn small" type="submit">
+              <SubmitButton className="btn small">
                 {collection.isPublic ? '设为私密' : '设为公开'}
-              </button>
+              </SubmitButton>
             </form>
             {canDelete ? (
               <ConfirmDialog
@@ -152,9 +153,9 @@ export default async function CollectionDetailPage({ params, searchParams }: Col
             placeholder="搜索集合里的项目或备注"
             spellCheck={false}
           />
-          <button className="btn small" type="submit">
+          <SubmitButton className="btn small">
             搜索
-          </button>
+          </SubmitButton>
           {query ? (
             <Link className="btn quiet small" href={`/collections/${id}`}>
               清除

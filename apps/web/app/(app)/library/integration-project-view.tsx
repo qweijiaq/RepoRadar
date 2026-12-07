@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { clearIntegrationOutcomeAction, setIntegrationOutcomeAction } from '@/app/actions'
 import { enqueueIntegrationProjectAction } from '@/app/(app)/jobs/enqueue'
 import { CopyIntegrationButton } from '@/app/(app)/workbench/integrations/copy-button'
@@ -87,9 +88,9 @@ export function IntegrationProjectView({ groups }: { groups: IntegrationProjectG
                       name="returnTo"
                       value="/library?tab=integration&view=project"
                     />
-                    <button className="btn quiet small" type="submit">
+                    <SubmitButton className="btn quiet small">
                       重新生成这个库
-                    </button>
+                    </SubmitButton>
                   </form>
                   {group.pending > 0 ? (
                     <CopyIntegrationButton
@@ -140,27 +141,27 @@ export function IntegrationProjectView({ groups }: { groups: IntegrationProjectG
                             <input type="hidden" name="repo" value={suggestion.repo} />
                             <input type="hidden" name="status" value="adopted" />
                             <input type="hidden" name="returnTo" value={RETURN_TO} />
-                            <button className="btn quiet small" type="submit">
+                            <SubmitButton className="btn quiet small">
                               标记已接入
-                            </button>
+                            </SubmitButton>
                           </form>
                           <form action={setIntegrationOutcomeAction}>
                             <input type="hidden" name="project" value={group.project} />
                             <input type="hidden" name="repo" value={suggestion.repo} />
                             <input type="hidden" name="status" value="rejected" />
                             <input type="hidden" name="returnTo" value={RETURN_TO} />
-                            <button className="btn quiet small" type="submit">
+                            <SubmitButton className="btn quiet small">
                               不感兴趣
-                            </button>
+                            </SubmitButton>
                           </form>
                           {suggestion.status !== 'pending' ? (
                             <form action={clearIntegrationOutcomeAction}>
                               <input type="hidden" name="project" value={group.project} />
                               <input type="hidden" name="repo" value={suggestion.repo} />
                               <input type="hidden" name="returnTo" value={RETURN_TO} />
-                              <button className="btn quiet small" type="submit">
+                              <SubmitButton className="btn quiet small">
                                 恢复待处理
-                              </button>
+                              </SubmitButton>
                             </form>
                           ) : null}
                           {suggestion.status !== 'pending' ? (
@@ -178,9 +179,9 @@ export function IntegrationProjectView({ groups }: { groups: IntegrationProjectG
                                   maxLength={300}
                                   placeholder="PR、commit、安装版本或备注"
                                 />
-                                <button className="btn quiet small" type="submit">
+                                <SubmitButton className="btn quiet small">
                                   保存记录
-                                </button>
+                                </SubmitButton>
                               </form>
                             </details>
                           ) : null}

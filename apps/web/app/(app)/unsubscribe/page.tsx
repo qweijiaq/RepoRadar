@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { SubmitButton } from '@/components/ui/SubmitButton'
 import { verifyUnsubscribeToken } from '@repo-radar/core'
 import { unsubscribeAction } from './actions'
 
@@ -32,9 +33,9 @@ export default async function UnsubscribePage({ searchParams }: UnsubscribePageP
           <form action={unsubscribeAction}>
             <input type="hidden" name="token" value={token} />
             <div className="form-actions">
-              <button className="btn solid" type="submit">
+              <SubmitButton className="btn solid">
                 确认退订邮件
-              </button>
+              </SubmitButton>
               <Link className="btn quiet" href="/settings">
                 改为只调整部分偏好
               </Link>
