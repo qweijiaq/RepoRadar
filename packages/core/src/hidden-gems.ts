@@ -277,6 +277,30 @@ function buildQueries(context: HiddenGemContext, now: Date): string[] {
 }
 
 /**
+ * 只读缓存版：命中就立刻返回，未命中返回 null 并在后台预热。
+ * feed 首屏用它，避免同步等 GitHub 搜索（冷缓存时会把首屏拖慢几秒）。
+ */
+export function peekHiddenGems(
+  token: string | null,
+  context: HiddenGemContext,
+): HiddenGem[] | null {
+  if (!token) return null
+  const now = context.now ?? new Date()
+  const key = tokenKey(token)
+  if ((invalidTokens.get(key) ?? 0) > now.getTime()) return null
+  const queries = buildQueries(context, now)
+  if (queries.length === 0) return null
+  const cacheKey = JSON.stringify({ queries, hour: Math.floor(now.getTime() / CACHE_TTL) })
+  const cached = searchCache.get(cacheKey)
+  if (cached && cached.expires > now.getTime()) {
+    return rankHiddenGems(cached.repos, context)
+  }
+  // 未命中：后台预热，本次先回退到已收录候选。
+  void discoverHiddenGems(token, { ...context, fresh: true }).catch(() => undefined)
+  return null
+}
+
+/**
  * 从 GitHub 现场搜小而活跃的项目，避免默认池被官方仓库占满。
  * 失败时返回空数组，由页面回退到已收录候选。
  */

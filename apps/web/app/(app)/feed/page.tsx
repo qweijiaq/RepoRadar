@@ -10,6 +10,7 @@ import {
   COSTAR_MIN_SHARED,
   depsIndexEnabled,
   discoverHiddenGems,
+  peekHiddenGems,
   diversifyRanking,
   findEnrichedRepos,
   findLatestIntegrationReport,
@@ -447,7 +448,12 @@ export default async function FeedPage({ searchParams }: FeedPageProps) {
       limit: 36,
     }
 
-    const searchGems = await discoverHiddenGems(githubToken, gemContext)
+    // 首屏不阻塞在 GitHub 搜索上：命中缓存即刻用，未命中先回退到已收录候选，
+    // 由后台预热下一轮再用。只有用户显式刷新（fresh）才同步等待。
+    const searchGems =
+      gemContext.fresh
+        ? await discoverHiddenGems(githubToken, gemContext)
+        : (peekHiddenGems(githubToken, gemContext) ?? [])
     const libraryGems = hiddenGemsFromLibrary(repos, gemContext)
     const merged = new Map<string, HiddenGem>()
     for (const gem of [...searchGems, ...libraryGems]) {
