@@ -3,7 +3,7 @@ import {
   addCopilotMessage,
   assertCopilotQuota,
   buildCopilotMessages,
-  chatCompletion,
+  streamChatCompletion,
   deleteLastCopilotAnswer,
   getCopilotThread,
   getOrCreateCopilotThread,
@@ -72,22 +72,51 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   try {
     const context = await loadCopilotContext(pool, userId, currentUser.login)
-    const content = await withLlmUsage(
-      () =>
-        chatCompletion(llm, buildCopilotMessages(context, history, message), {
-          temperature: 0.4,
-          maxTokens: 2200,
-        }),
-      (usage) => recordLlmUsageRows(pool, userId, null, 'copilot', usage),
-      { promptVersion: PROMPT_VERSIONS.copilot },
-    )
-    await addCopilotMessage(pool, thread.id, {
-      role: 'assistant',
-      content,
-      model: llm.model,
-      providerId: llm.providerId ?? null,
+    const encoder = new TextEncoder()
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        let content = ''
+        const send = (event: string, data: unknown) => {
+          controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`))
+        }
+        try {
+          const result = await withLlmUsage(
+            () =>
+              streamChatCompletion(
+                llm,
+                buildCopilotMessages(context, history, message),
+                (delta) => {
+                  content += delta
+                  send('delta', { delta })
+                },
+                { temperature: 0.4, maxTokens: 2200 },
+              ),
+            (usage) => recordLlmUsageRows(pool, userId, null, 'copilot', usage),
+            { promptVersion: PROMPT_VERSIONS.copilot },
+          )
+          const finalText = result.text || content
+          await addCopilotMessage(pool, thread.id, {
+            role: 'assistant',
+            content: finalText,
+            model: result.model,
+            providerId: llm.providerId ?? null,
+          })
+          send('done', { content: finalText, model: result.model })
+        } catch (error) {
+          const detail = error instanceof Error ? error.message : '模型调用失败'
+          send('error', { error: detail.slice(0, 300) })
+        } finally {
+          controller.close()
+        }
+      },
     })
-    return NextResponse.json({ content, model: llm.model })
+    return new NextResponse(stream, {
+      headers: {
+        'content-type': 'text/event-stream; charset=utf-8',
+        'cache-control': 'no-store, no-transform',
+        'x-accel-buffering': 'no',
+      },
+    })
   } catch (error) {
     console.error('[copilot] 回答失败：', error)
     const detail = error instanceof Error ? error.message : '模型调用失败'

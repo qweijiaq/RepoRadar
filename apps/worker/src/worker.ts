@@ -21,6 +21,7 @@ import {
   hasAuthSecret,
   hasReleaseEvents,
   isCostarDeferred,
+  isGitHubAuthPaused,
   listPendingDeliveries,
   listReleaseWatchRepos,
   listReposNeedingManifestIndex,
@@ -344,15 +345,20 @@ const FEED_SNAPSHOT_INTERVAL = 30 * 60 * 1000
 let lastFeedSnapshotAt = 0
 
 /** 定期为用户预计算 feed 主列表快照，页面就不用每次排名 500 条。 */
+const FEED_SNAPSHOT_BATCH = 3
+
 async function scheduledFeedSnapshots(): Promise<void> {
   if (Date.now() - lastFeedSnapshotAt < FEED_SNAPSHOT_INTERVAL) return
   lastFeedSnapshotAt = Date.now()
   try {
-    const userIds = await listUsersNeedingFeedSnapshot(pool, 20)
+    // 一次只重建少量快照：每个 500 仓的排序是重活，批量太大会长时间占住
+    // 单线程事件循环，拖慢 job 泵的领取节拍。每重建一个就让出一次循环。
+    const userIds = await listUsersNeedingFeedSnapshot(pool, FEED_SNAPSHOT_BATCH)
     for (const id of userIds) {
       if (stopping) break
       const snapshot = await refreshFeedSnapshot(pool, id)
       if (snapshot) console.log(`[worker] feed snapshot #${id}: ${snapshot.ids.length} items`)
+      await yieldToLoop()
     }
   } catch (error) {
     console.error('[worker] feed snapshot failed:', error)
@@ -404,6 +410,8 @@ async function scheduledDepsIndex(): Promise<void> {
   if (Date.now() - lastDepsIndexAt < DEPS_INDEX_INTERVAL) return
   lastDepsIndexAt = Date.now()
   try {
+    // 授权失效期间不再灌 manifest 任务：它们只会 401 失败并挤占并发槽位。
+    if (await isGitHubAuthPaused(pool)) return
     const ownerId = await periodicAiOwnerId()
     if (!ownerId) return
     const targets = await listReposNeedingManifestIndex(pool, DEPS_INDEX_BATCH)
@@ -441,6 +449,7 @@ async function scheduledStarSamples(): Promise<void> {
   lastStarSampleAt = Date.now()
   try {
     if (await isCostarDeferred(pool)) return
+    if (await isGitHubAuthPaused(pool)) return
     const ownerId = await periodicAiOwnerId()
     if (!ownerId) return
     const targets = await listReposNeedingSamples(pool, { limit: 200 })
@@ -613,28 +622,67 @@ async function drainDeliveries(): Promise<void> {
 // 代码索引优先用 tree-sitter，加载失败时 core 会自动退回启发式切块。
 setSymbolSplitter(splitWithTreeSitter)
 
+// 定时任务与 job 泵分车道：collectors 里的 GitHub 扫描、周报、清理每个都要
+// 串行发请求，若和 pumpJobs 排在同一条循环里，用户点「生成」后要等这一整轮
+// 跑完才会被 claim。这里让 pump 每 2s 独立跑，collectors 自己按间隔节流。
+const COLLECTOR_TICK_MS = 30 * 1000
+let collectorsRunning = false
+const yieldToLoop = () => new Promise<void>((resolve) => setImmediate(resolve))
+
+async function collectorTick(): Promise<void> {
+  if (collectorsRunning || stopping) return
+  collectorsRunning = true
+  try {
+    await runCollectors()
+  } finally {
+    collectorsRunning = false
+  }
+}
+
+async function runCollectors(): Promise<void> {
+  const tasks: Array<[string, () => Promise<void>]> = [
+    ['stale-recovery', scheduledStaleRecovery],
+    ['deliveries', drainDeliveries],
+    ['activity', scheduledActivity],
+    ['releases', scheduledReleases],
+    ['weekly-digest', scheduledWeeklyDigest],
+    ['team-digests', scheduledTeamDigests],
+    ['discovery', scheduledDiscovery],
+    ['retention', scheduledRetention],
+    ['feed-snapshots', scheduledFeedSnapshots],
+    ['integration-impacts', scheduledIntegrationImpacts],
+    ['deps-index', scheduledDepsIndex],
+    ['star-samples', scheduledStarSamples],
+    ['trend-brief', scheduledTrendBrief],
+    ['daily-snapshots', scheduledDailySnapshots],
+    ['alerts', scheduledAlerts],
+  ]
+  // 逐个 await 以保持各任务内部的节流与 advisory lock 语义不变，
+  // 但任一任务抛错不再阻断后续任务与 job 泵。
+  for (const [name, task] of tasks) {
+    if (stopping) return
+    try {
+      await task()
+    } catch (error) {
+      console.error(`[worker] collector ${name} error:`, error)
+    }
+    // 让出一次事件循环，保证 job 泵在任意两个 collector 之间仍能按 2s 节拍领取。
+    await yieldToLoop()
+  }
+}
+
 async function loop(): Promise<void> {
   console.log(`[worker] started ${workerId}`)
+  let lastCollectorTick = 0
   while (!stopping) {
     try {
-      await scheduledStaleRecovery()
       await pumpJobs()
-      await drainDeliveries()
-      await scheduledActivity()
-      await scheduledReleases()
-      await scheduledWeeklyDigest()
-      await scheduledTeamDigests()
-      await scheduledDiscovery()
-      await scheduledRetention()
-      await scheduledFeedSnapshots()
-      await scheduledIntegrationImpacts()
-      await scheduledDepsIndex()
-      await scheduledStarSamples()
-      await scheduledTrendBrief()
-      await scheduledDailySnapshots()
-      await scheduledAlerts()
     } catch (error) {
-      console.error('[worker] loop error:', error)
+      console.error('[worker] job pump error:', error)
+    }
+    if (Date.now() - lastCollectorTick >= COLLECTOR_TICK_MS) {
+      lastCollectorTick = Date.now()
+      void collectorTick()
     }
     await sleep(2000)
   }

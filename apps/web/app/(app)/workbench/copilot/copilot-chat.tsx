@@ -87,14 +87,15 @@ export function CopilotChat({
       ])
     }
 
+    const assistantId = `local-${Date.now()}-a`
     try {
-      const response = await fetch('/api/workbench/copilot', {
+      const response = await fetch('/api/copilot', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ message, threadId, ...(options.regenerate ? { regenerate: true } : {}) }),
       })
-      const data = (await response.json()) as { content?: string; error?: string; model?: string }
-      if (!response.ok || !data.content) {
+      if (!response.ok || !response.body) {
+        const data = (await response.json().catch(() => ({}))) as { error?: string }
         setError(data.error ?? '回答失败，请稍后再试')
         if (previousAssistant) {
           setMessages((previous) =>
@@ -105,24 +106,94 @@ export function CopilotChat({
         }
         return
       }
+
+      // 先把空的助手气泡挂上，随后逐段填充，让首字尽快出现。
       setMessages((previous) => [
         ...previous,
-        {
-          id: `local-${Date.now()}-a`,
-          role: 'assistant',
-          content: data.content!,
-          model: data.model ?? null,
-        },
+        { id: assistantId, role: 'assistant', content: '', model: null },
       ])
-    } catch {
-      setError('网络错误，请检查服务后重试')
-      if (previousAssistant) {
-        setMessages((previous) =>
-          previous.some((item) => item.id === previousAssistant.id)
-            ? previous
-            : [...previous, previousAssistant],
-        )
+
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ''
+      let streamed = ''
+      let model: string | null = null
+      let failed: string | null = null
+
+      const handle = (event: string, data: string) => {
+        let parsed: { delta?: string; content?: string; model?: string; error?: string }
+        try {
+          parsed = JSON.parse(data)
+        } catch {
+          return
+        }
+        if (event === 'delta' && parsed.delta) {
+          streamed += parsed.delta
+          setMessages((previous) =>
+            previous.map((item) => (item.id === assistantId ? { ...item, content: streamed } : item)),
+          )
+        } else if (event === 'done') {
+          streamed = parsed.content ?? streamed
+          model = parsed.model ?? null
+        } else if (event === 'error') {
+          failed = parsed.error ?? '模型调用失败'
+        }
       }
+
+      const flush = (chunkEnd: boolean) => {
+        let idx = buffer.indexOf('\n\n')
+        while (idx !== -1) {
+          const block = buffer.slice(0, idx)
+          buffer = buffer.slice(idx + 2)
+          let eventName = 'message'
+          let data = ''
+          for (const line of block.split('\n')) {
+            if (line.startsWith('event:')) eventName = line.slice(6).trim()
+            else if (line.startsWith('data:')) data += line.slice(5).trim()
+          }
+          if (data) handle(eventName, data)
+          idx = buffer.indexOf('\n\n')
+        }
+        if (chunkEnd && buffer.trim()) {
+          // 末尾残缺块（极少见）：按单事件处理
+          const block = buffer
+          buffer = ''
+          let eventName = 'message'
+          let data = ''
+          for (const line of block.split('\n')) {
+            if (line.startsWith('event:')) eventName = line.slice(6).trim()
+            else if (line.startsWith('data:')) data += line.slice(5).trim()
+          }
+          if (data) handle(eventName, data)
+        }
+      }
+
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value, { stream: true })
+        flush(false)
+      }
+      buffer += decoder.decode()
+      flush(true)
+
+      if (failed) {
+        setMessages((previous) => previous.filter((item) => item.id !== assistantId))
+        setError(failed)
+        if (previousAssistant) {
+          setMessages((previous) =>
+            previous.some((item) => item.id === previousAssistant.id)
+              ? previous
+              : [...previous, previousAssistant],
+          )
+        }
+        return
+      }
+      setMessages((previous) =>
+        previous.map((item) =>
+          item.id === assistantId ? { ...item, content: streamed, model } : item,
+        ),
+      )
     } finally {
       setPending(false)
     }

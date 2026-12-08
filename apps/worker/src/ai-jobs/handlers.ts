@@ -13,6 +13,9 @@ import {
   normalizeManifestDeps,
   fetchRepo,
   fetchRepoManifests,
+  GitHubApiError,
+  pauseGitHubAuth,
+  isGitHubAuthPaused,
   fetchMaintainerSnapshot,
   enrichPendingRepos,
   fetchReadme,
@@ -46,7 +49,6 @@ import {
   deriveSimilarProjectKeywords,
   generateSimilarReport,
   generateWatchMatches,
-  GitHubApiError,
   GithubRateLimitError,
   keywordCoverage,
   repoSimilarity,
@@ -1055,6 +1057,10 @@ async function manifestIndexJob(
   job: JobRecord,
   progress: Progress,
 ): Promise<JobResult> {
+  // 熔断期内直接收尾：这类任务只是为将来拼数据，不该在授权失效时逐个发请求。
+  if (await isGitHubAuthPaused(pool)) {
+    return { href: '/ops', label: 'GitHub 授权失效，依赖索引已暂停' }
+  }
   const config = loadConfig()
   const repoFullName = job.payload.repoFullName?.trim()
   if (!repoFullName) throw new Error('缺少仓库名')
@@ -1075,6 +1081,12 @@ async function manifestIndexJob(
   try {
     files = await fetchRepoManifests(token, repoFullName)
   } catch (error) {
+    if (error instanceof GitHubApiError && error.status === 401) {
+      // 认证失败是永久错误：重试只会再 401。记终态、熔断后续入队，直接结束本次任务。
+      await saveManifest(pool, repoFullName, [], '', 'failed')
+      await pauseGitHubAuth(pool, error.message)
+      return { href: '/ops', label: 'GitHub 授权失效，依赖索引已暂停' }
+    }
     await saveManifest(pool, repoFullName, [], '', 'failed')
     throw error
   }
@@ -1098,6 +1110,10 @@ async function starSampleJob(
   job: JobRecord,
   progress: Progress,
 ): Promise<JobResult> {
+  // 熔断期内直接收尾：这类任务只是为将来拼数据，不该在授权失效时逐个发请求。
+  if (await isGitHubAuthPaused(pool)) {
+    return { href: '/ops', label: 'GitHub 授权失效，star 采样已暂停' }
+  }
   const config = loadConfig()
   const repoFullName = job.payload.repoFullName?.trim()
   if (!repoFullName) throw new Error('缺少仓库名')
