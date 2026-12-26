@@ -8,11 +8,11 @@
   },
   "types": "./src/index.ts",
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@repo-radar/core": "workspace:*",
     "nodemailer": "^10.3.0",
     "tree-sitter-wasms": "^0.1.13",
-    "tsx": "^4.21.0",
+    "tsx": "^4.23.16",
     "web-tree-sitter-020": "npm:web-tree-sitter@0.20.8",
     "zod": "^4.6.7"
   },
